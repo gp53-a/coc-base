@@ -5,8 +5,10 @@ import type {
   Base,
   BaseType,
   BuildingDef,
+  BuildingTarget,
   BuildingsDataset,
   GeneratedBase,
+  PlacedBuilding,
   TownHallLevel,
 } from "../types";
 
@@ -400,6 +402,181 @@ function tryPlace(
   return true;
 }
 
+const TRAP_ENTRY_POINTS: Position[] = [
+  { x: CENTER, y: 0 },
+  { x: CENTER, y: GRID_SIZE - 1 },
+  { x: 0, y: CENTER },
+  { x: GRID_SIZE - 1, y: CENTER },
+];
+
+function distanceBetween(a: Position, b: Position): number {
+  return Math.hypot(a.x - b.x, a.y - b.y);
+}
+
+function distanceToSegment(point: Position, start: Position, end: Position): number {
+  const dx = end.x - start.x;
+  const dy = end.y - start.y;
+  const lengthSquared = dx * dx + dy * dy;
+  if (lengthSquared === 0) return distanceBetween(point, start);
+
+  const projection = Math.max(0, Math.min(
+    1,
+    ((point.x - start.x) * dx + (point.y - start.y) * dy) / lengthSquared
+  ));
+  return Math.hypot(
+    point.x - (start.x + projection * dx),
+    point.y - (start.y + projection * dy)
+  );
+}
+
+function getTrapSector(position: Position): number {
+  const angle = Math.atan2(position.y - CENTER, position.x - CENTER) + Math.PI;
+  return Math.floor(angle / (Math.PI / 4)) % 8;
+}
+
+function getTrapAnchors(
+  base: Base,
+  strategy: BaseType,
+  targetMode: BuildingTarget
+): Array<{ building: PlacedBuilding; priority: number }> {
+  const criticalBuildings = base.buildings.filter((building) =>
+    building.buildingId === "town_hall" ||
+    building.buildingId === "clan_castle" ||
+    building.category === "storage"
+  );
+
+  const critical = criticalBuildings.map((building) => {
+    let priority = 1;
+    if (strategy === "loot") {
+      priority = building.category === "storage" ? 0 : building.buildingId === "town_hall" ? 1.5 : 2;
+    } else if (strategy === "war") {
+      priority = building.buildingId === "town_hall" ? 0 : building.buildingId === "clan_castle" ? 0.75 : 1.75;
+    } else {
+      priority = building.buildingId === "town_hall" ? 0.75 : building.buildingId === "clan_castle" ? 1.25 : 1;
+    }
+    return { building, priority };
+  });
+
+  if (targetMode !== "air" && targetMode !== "both") return critical;
+
+  const airDefenses = base.buildings
+    .filter((building) => {
+      if (building.category !== "defense") return false;
+      const definition = BUILDINGS.find((item) => item.id === building.buildingId);
+      return definition?.targets === "air" || definition?.targets === "both";
+    })
+    .sort((a, b) => {
+      const priority = (building: PlacedBuilding) =>
+        building.buildingId === "air_defense" ? 0 :
+        building.buildingId === "air_sweeper" ? 1 :
+        building.buildingId === "firespitter" ? 2 : 3;
+      return priority(a) - priority(b) || a.y - b.y || a.x - b.x;
+    })
+    .slice(0, 5)
+    .map((building) => ({ building, priority: 1.5 }));
+
+  return [...critical, ...airDefenses];
+}
+
+function getTrapPositionCost(
+  position: Position,
+  width: number,
+  height: number,
+  anchors: Array<{ building: PlacedBuilding; priority: number }>,
+  sectorCounts: number[],
+  targetRadius: number
+): number {
+  const center = { x: position.x + width / 2, y: position.y + height / 2 };
+  const nearestEntry = TRAP_ENTRY_POINTS.reduce((best, entry) =>
+    distanceBetween(center, entry) < distanceBetween(center, best) ? entry : best
+  );
+
+  let bestAnchorCost = Infinity;
+  for (const anchor of anchors) {
+    const anchorCenter = {
+      x: anchor.building.x + anchor.building.w / 2,
+      y: anchor.building.y + anchor.building.h / 2,
+    };
+    const anchorDistance = distanceBetween(center, anchorCenter);
+    const laneDistance = distanceToSegment(center, nearestEntry, anchorCenter);
+    const cost = laneDistance * 1.7 +
+      Math.abs(anchorDistance - 7) * 0.65 +
+      anchor.priority;
+    bestAnchorCost = Math.min(bestAnchorCost, cost);
+  }
+
+  const radius = distanceBetween(center, { x: CENTER, y: CENTER });
+  const sectorPenalty = sectorCounts[getTrapSector(center)] * 2.25;
+  return (Number.isFinite(bestAnchorCost) ? bestAnchorCost : 12) +
+    Math.abs(radius - targetRadius) * 0.18 +
+    sectorPenalty +
+    Math.random() * 0.7;
+}
+
+// Place traps near likely entry paths to the strategy's important buildings.
+// This is a geometric heuristic, not a simulation of attacker behaviour.
+function findTrapPosition(
+  instance: BuildingInstance,
+  base: Base,
+  occupied: Uint8Array,
+  sectorCounts: number[]
+): Position | null {
+  const definition = instance.definition;
+  const width = definition.width;
+  const height = definition.height;
+  if (width === null || height === null) return null;
+
+  const anchors = getTrapAnchors(base, base.type, definition.targets);
+  const targetRadius = base.type === "loot" ? 15 : base.type === "war" ? 16 : 15.5;
+  let bestPosition: Position | null = null;
+  let bestCost = Infinity;
+
+  const consider = (x: number, y: number) => {
+    if (!canOccupy(occupied, x, y, width, height)) return;
+    const cost = getTrapPositionCost(
+      { x, y }, width, height, anchors, sectorCounts, targetRadius
+    );
+    if (cost < bestCost) {
+      bestCost = cost;
+      bestPosition = { x, y };
+    }
+  };
+
+  // Random sampling keeps candidate generation responsive. A complete scan
+  // is the fallback when this sample cannot find a free footprint.
+  for (let attempt = 0; attempt < 96; attempt++) {
+    const x = Math.floor(Math.random() * (GRID_SIZE - width + 1));
+    const y = Math.floor(Math.random() * (GRID_SIZE - height + 1));
+    consider(x, y);
+  }
+
+  if (bestPosition) return bestPosition;
+
+  for (let y = 0; y <= GRID_SIZE - height; y++) {
+    for (let x = 0; x <= GRID_SIZE - width; x++) {
+      consider(x, y);
+    }
+  }
+  return bestPosition;
+}
+
+function tryPlaceTrap(
+  base: Base,
+  occupied: Uint8Array,
+  instance: BuildingInstance,
+  sectorCounts: number[]
+): boolean {
+  const position = findTrapPosition(instance, base, occupied, sectorCounts);
+  if (!position) return false;
+  addBuilding(base, occupied, instance, position);
+  const center = {
+    x: position.x + instance.definition.width! / 2,
+    y: position.y + instance.definition.height! / 2,
+  };
+  sectorCounts[getTrapSector(center)]++;
+  return true;
+}
+
 // Create square wall ring coordinates.
 function createSquareRing(radius: number): Position[] {
 
@@ -544,6 +721,10 @@ function buildCandidate(
     (item) => item.definition.category === "wall"
   );
 
+  const traps = shuffle(
+    instances.filter((item) => item.definition.category === "trap")
+  );
+
   const remaining = shuffle(
     instances.filter(
       (item) =>
@@ -551,7 +732,8 @@ function buildCandidate(
         item.definition.id !== "clan_castle" &&
         item.definition.category !== "storage" &&
         item.definition.category !== "defense" &&
-        item.definition.category !== "wall"
+        item.definition.category !== "wall" &&
+        item.definition.category !== "trap"
     )
   );
 
@@ -576,15 +758,19 @@ function buildCandidate(
     }
   }
 
-  // Phase 3: Place traps, resources, army buildings and other structures.
-  for (const instance of remaining) {
-
-    if (
-      !tryPlace(base, occupied, instance)
-    ) {
+  // Phase 3: Place traps along different approach sectors around priority targets.
+  const trapSectorCounts = Array.from({ length: 8 }, () => 0);
+  for (const instance of traps) {
+    if (!tryPlaceTrap(base, occupied, instance, trapSectorCounts)) {
       unplacedCount++;
     }
+  }
 
+  // Phase 4: Fill remaining space with resources, army buildings and other structures.
+  for (const instance of remaining) {
+    if (!tryPlace(base, occupied, instance)) {
+      unplacedCount++;
+    }
   }
 
   const warnings: string[] = [];
