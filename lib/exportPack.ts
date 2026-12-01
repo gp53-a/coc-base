@@ -29,7 +29,7 @@ function slugForStrategy(type: BaseType): string {
 
 function csvCell(value: string | number): string {
   const text = String(value);
-  return /[",\n\r]/.test(text) ? \`"\${text.replace(/"/g, '""')}"\` : text;
+  return /[",\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
 }
 
 function encodeCsv(rows: Array<Array<string | number>>): string {
@@ -107,7 +107,6 @@ function wallPlacementRows(base: GeneratedBase): Array<Array<string | number>> {
     .filter((building) => building.category === "wall")
     .slice()
     .sort((a, b) => a.y - b.y || a.x - b.x);
-  const byPosition = new Map(walls.map((wall) => [\`\${wall.x},\${wall.y}\`, wall]));
   const used = new Set<string>();
   const runs: Array<{ x: number; y: number; orientation: "horizontal" | "vertical"; length: number }> = [];
 
@@ -123,7 +122,7 @@ function wallPlacementRows(base: GeneratedBase): Array<Array<string | number>> {
       const length = previous - start + 1;
       if (length >= 2) {
         runs.push({ x: start, y, orientation: "horizontal", length });
-        for (let x = start; x <= previous; x++) used.add(\`\${x},\${y}\`);
+        for (let x = start; x <= previous; x++) used.add(`${x},${y}`);
       }
       start = null;
       previous = null;
@@ -144,7 +143,7 @@ function wallPlacementRows(base: GeneratedBase): Array<Array<string | number>> {
   }
 
   // Then group remaining vertical sections without double-counting corners.
-  const remaining = walls.filter((wall) => !used.has(\`\${wall.x},\${wall.y}\`));
+  const remaining = walls.filter((wall) => !used.has(`${wall.x},${wall.y}`));
   const columns = [...new Set(remaining.map((wall) => wall.x))].sort((a, b) => a - b);
   for (const x of columns) {
     const ys = remaining.filter((wall) => wall.x === x).map((wall) => wall.y).sort((a, b) => a - b);
@@ -155,7 +154,7 @@ function wallPlacementRows(base: GeneratedBase): Array<Array<string | number>> {
       const length = previous - start + 1;
       if (length >= 2) {
         runs.push({ x, y: start, orientation: "vertical", length });
-        for (let y = start; y <= previous; y++) used.add(\`\${x},\${y}\`);
+        for (let y = start; y <= previous; y++) used.add(`${x},${y}`);
       }
       start = null;
       previous = null;
@@ -178,16 +177,16 @@ function wallPlacementRows(base: GeneratedBase): Array<Array<string | number>> {
   const rowsOut: Array<Array<string | number>> = [];
   for (const run of runs) {
     rowsOut.push([
-      STRATEGY_NAMES[base.type], base.th, \`Wall run (\${run.orientation})\`, "wall_run",
+      STRATEGY_NAMES[base.type], base.th, `Wall run (${run.orientation})`, "wall_run",
       run.x, run.y, run.length, 1, 1, "wall",
       run.orientation === "horizontal"
-        ? \`Place \${run.length} wall pieces from left to right, starting at (\${run.x}, \${run.y).\`
-        : \`Place \${run.length} wall pieces from top to bottom, starting at (\${run.x}, \${run.y).\`,
+        ? `Place ${run.length} wall pieces from left to right, starting at (${run.x}, ${run.y}).`
+        : `Place ${run.length} wall pieces from top to bottom, starting at (${run.x}, ${run.y}).`,
     ]);
   }
 
   for (const wall of walls) {
-    if (used.has(\`\${wall.x},\${wall.y}\`)) continue;
+    if (used.has(`${wall.x},${wall.y}`)) continue;
     rowsOut.push([
       STRATEGY_NAMES[base.type], base.th, "Wall piece", "wall_piece",
       wall.x, wall.y, 1, 1, 1, "wall", "Place one wall piece at this coordinate.",
@@ -212,7 +211,7 @@ function createCoordinateCsv(bases: GeneratedBase[]): string {
       rows.push([
         STRATEGY_NAMES[base.type], base.th, building.name, "building",
         building.x, building.y, 1, building.w, building.h, building.category,
-        \`Place the top-left corner at (\${building.x}, \${building.y}); footprint \${building.w}×\${building.h} tiles.\`,
+        `Place the top-left corner at (${building.x}, ${building.y}); footprint ${building.w}×${building.h} tiles.`,
       ]);
     }
     rows.push(...wallPlacementRows(base));
@@ -341,16 +340,16 @@ export async function downloadExportPack(bases: GeneratedBase[]): Promise<void> 
     const warningText = base.warnings.length ? base.warnings.join("; ") : "None";
     return [
       STRATEGY_NAMES[base.type],
-      \`Score: \${base.score}/100\`,
-      \`Placed buildings: \${base.buildings.length}\`,
-      \`Warnings: \${warningText}\`,
+      `Score: ${base.score}/100`,
+      `Placed buildings: ${base.buildings.length}`,
+      `Warnings: ${warningText}`,
     ].join("\n");
   }).join("\n\n");
 
   const readme = [
     "CLASH LAB · HOME VILLAGE EXPORT PACK",
-    \`Town Hall: \${townHall}\`,
-    \`Exported: \${exportedAt}\`,
+    `Town Hall: ${townHall}`,
+    `Exported: ${exportedAt}`,
     "",
     "FILES",
     "- clash-lab-export.json: all three layouts in one JSON backup. Use Import JSON in Clash Lab to reopen it.",
@@ -374,17 +373,17 @@ export async function downloadExportPack(bases: GeneratedBase[]): Promise<void> 
   entries.push({ name: "README.txt", data: encoder.encode(readme) });
 
   for (const base of bases) {
-    const folder = \`\${townHall.toLowerCase()}/\${slugForStrategy(base.type)}\`;
+    const folder = `${townHall.toLowerCase()}/${slugForStrategy(base.type)}`;
     const png = await renderBasePng(base);
-    entries.push({ name: \`\${folder}/preview.png\`, data: png });
-    entries.push({ name: \`\${folder}/layout.json\`, data: encoder.encode(JSON.stringify(base, null, 2)) });
+    entries.push({ name: `${folder}/preview.png`, data: png });
+    entries.push({ name: `${folder}/layout.json`, data: encoder.encode(JSON.stringify(base, null, 2)) });
   }
 
   const zip = zipStored(entries);
-  triggerDownload(zip, \`clash-lab-\${townHall.toLowerCase()}-export-pack.zip\`);
+  triggerDownload(zip, `clash-lab-${townHall.toLowerCase()}-export-pack.zip`);
 }
 
 export function downloadLayoutJson(base: GeneratedBase): void {
   const blob = new Blob([JSON.stringify(base, null, 2)], { type: "application/json" });
-  triggerDownload(blob, \`clash-lab-\${base.th.toLowerCase()}-\${slugForStrategy(base.type)}.json\`);
+  triggerDownload(blob, `clash-lab-${base.th.toLowerCase()}-${slugForStrategy(base.type)}.json`);
 }
