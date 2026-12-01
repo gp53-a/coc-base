@@ -35,7 +35,7 @@ export function validateBase(base: Base): string[] {
 
   const seenIds = new Set<string>();
   const counts = new Map<string, number>();
-  const validBuildings = [];
+  const validBuildings: Base["buildings"] = [];
 
   for (const building of base.buildings) {
     if (seenIds.has(building.id)) {
