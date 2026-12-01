@@ -81,6 +81,7 @@ button:disabled { cursor: not-allowed; opacity: .42; }
   background:var(--panel); box-shadow:0 16px 44px rgba(0,0,0,.16);
 }
 .canvas-stage {
+  position:relative;
   display:flex; min-height:420px; align-items:center; justify-content:center;
   padding:clamp(12px,3vw,24px);
   background:
