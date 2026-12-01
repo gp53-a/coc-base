@@ -1,10 +1,15 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import rawBuildingData from "@/data/buildings.json";
+import { moveBuilding, placeBuilding, removeBuilding } from "@/lib/grid";
+import { getBuildingCompleteness, scoreEditedBase } from "@/lib/scoring";
 import BaseCanvas from "@/components/BaseCanvas";
 import { generateBases } from "@/lib/generator";
 import { TOWN_HALL_LEVELS } from "@/types";
-import type { BaseType, BuildingCategory, GeneratedBase, TownHallLevel } from "@/types";
+import type { Base, BaseType, BuildingCategory, BuildingDef, BuildingsDataset, GeneratedBase, TownHallLevel } from "@/types";
+
+const buildingDataset = rawBuildingData as unknown as BuildingsDataset;
 
 const strategies: {
   id: BaseType;
@@ -32,6 +37,8 @@ const categories: { id: BuildingCategory; label: string; color: string }[] = [
 export default function Home() {
   const [townHall, setTownHall] = useState<TownHallLevel>("TH13");
   const [results, setResults] = useState<GeneratedBase[]>([]);
+  const [originalResults, setOriginalResults] = useState<GeneratedBase[]>([]);
+  const [undoStack, setUndoStack] = useState<GeneratedBase[][]>([]);
   const [activeType, setActiveType] = useState<BaseType>("loot");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -41,16 +48,44 @@ export default function Home() {
   const [showGrid, setShowGrid] = useState(true);
   const [zoom, setZoom] = useState(100);
   const [searchTerm, setSearchTerm] = useState("");
+  const [catalogSearch, setCatalogSearch] = useState("");
+  const [buildingToPlaceId, setBuildingToPlaceId] = useState<string | null>(null);
+  const [editX, setEditX] = useState("");
+  const [editY, setEditY] = useState("");
+  const [editError, setEditError] = useState("");
 
   const activeBase = useMemo(() => results.find((base) => base.type === activeType), [results, activeType]);
   const activeStrategy = strategies.find((strategy) => strategy.id === activeType)!;
   const activeBuilding = activeBase?.buildings.find((building) => building.id === selectedBuildingId) ?? null;
+  const buildingToPlace = buildingDataset.buildings.find((building) => building.id === buildingToPlaceId) ?? null;
+
+  useEffect(() => {
+    setEditX(activeBuilding ? String(activeBuilding.x) : "");
+    setEditY(activeBuilding ? String(activeBuilding.y) : "");
+    setEditError("");
+  }, [activeBuilding?.id, activeBuilding?.x, activeBuilding?.y]);
 
   const buildingCounts = useMemo(() => {
     const counts = Object.fromEntries(categories.map((item) => [item.id, 0])) as Record<BuildingCategory, number>;
     for (const building of activeBase?.buildings ?? []) counts[building.category] += 1;
     return counts;
   }, [activeBase]);
+
+  const availableBuildingDefs = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const placed of activeBase?.buildings ?? []) {
+      counts.set(placed.buildingId, (counts.get(placed.buildingId) ?? 0) + 1);
+    }
+    const query = catalogSearch.trim().toLowerCase();
+    const level = activeBase?.th ?? townHall;
+    return buildingDataset.buildings.filter((definition) => {
+      const maximum = definition.count[level] ?? 0;
+      const remaining = maximum - (counts.get(definition.id) ?? 0);
+      const hasKnownFootprint = definition.width !== null && definition.height !== null;
+      const matchesSearch = !query || definition.name.toLowerCase().includes(query) || definition.category.toLowerCase().includes(query);
+      return maximum > 0 && remaining > 0 && hasKnownFootprint && matchesSearch;
+    });
+  }, [activeBase, catalogSearch, townHall]);
 
   const filteredBuildings = useMemo(() => {
     const query = searchTerm.trim().toLowerCase();
@@ -67,6 +102,9 @@ export default function Home() {
     try {
       const generated = await generateBases(townHall);
       setResults(generated);
+      setOriginalResults(generated);
+      setUndoStack([]);
+      setBuildingToPlaceId(null);
       setActiveType("loot");
     } catch (err) {
       console.error(err);
@@ -87,6 +125,74 @@ export default function Home() {
     URL.revokeObjectURL(url);
   }
 
+  function applyBaseEdit(nextBase: Base) {
+    const completeness = getBuildingCompleteness(nextBase);
+    const updated: GeneratedBase = {
+      ...nextBase,
+      score: scoreEditedBase(nextBase),
+      warnings: completeness.missing > 0
+        ? [`${completeness.missing} building(s) are not currently placed in this layout.`]
+        : [],
+    };
+
+    setUndoStack((current) => [...current.slice(-24), results]);
+    setResults((current) => current.map((base) => base.type === activeType ? updated : base));
+    setEditError("");
+    return updated;
+  }
+
+  function handleMoveSelected() {
+    if (!activeBase || !activeBuilding) return;
+    if (editX.trim() === "" || editY.trim() === "") {
+      setEditError("Enter both X and Y grid coordinates.");
+      return;
+    }
+    try {
+      const updated = moveBuilding(activeBase, activeBuilding.id, Number(editX), Number(editY));
+      applyBaseEdit(updated);
+    } catch (err) {
+      setEditError(err instanceof Error ? err.message : "Could not move this building.");
+    }
+  }
+
+  function handleRemoveSelected() {
+    if (!activeBase || !activeBuilding) return;
+    const updated = removeBuilding(activeBase, activeBuilding.id);
+    applyBaseEdit(updated);
+    setSelectedBuildingId(null);
+  }
+
+  function handlePlaceAt(x: number, y: number) {
+    if (!activeBase || !buildingToPlace) return;
+    try {
+      const updated = placeBuilding(activeBase, buildingToPlace, x, y);
+      const committed = applyBaseEdit(updated);
+      setSelectedBuildingId(committed.buildings[committed.buildings.length - 1]?.id ?? null);
+      setBuildingToPlaceId(null);
+    } catch (err) {
+      setEditError(err instanceof Error ? err.message : "Could not place this building.");
+    }
+  }
+
+  function handleUndo() {
+    if (undoStack.length === 0) return;
+    setResults(undoStack[undoStack.length - 1]);
+    setUndoStack((current) => current.slice(0, -1));
+    setSelectedBuildingId(null);
+    setBuildingToPlaceId(null);
+    setEditError("");
+  }
+
+  function handleResetActive() {
+    const original = originalResults.find((base) => base.type === activeType);
+    if (!original) return;
+    setUndoStack((current) => [...current.slice(-24), results]);
+    setResults((current) => current.map((base) => base.type === activeType ? original : base));
+    setSelectedBuildingId(null);
+    setBuildingToPlaceId(null);
+    setEditError("");
+  }
+
   function toggleCategory(category: BuildingCategory) {
     setVisibleCategories((current) =>
       current.includes(category)
@@ -98,7 +204,9 @@ export default function Home() {
   function selectStrategy(strategy: BaseType) {
     setActiveType(strategy);
     setSelectedBuildingId(null);
+    setBuildingToPlaceId(null);
     setSearchTerm("");
+    setEditError("");
   }
 
   return (
@@ -183,6 +291,8 @@ export default function Home() {
                   <button className="tool-button" onClick={() => setZoom((value) => Math.max(70, value - 10))} disabled={!activeBase || zoom <= 70} aria-label="Zoom out">−</button>
                   <span className="min-w-12 text-center text-[11px] tabular-nums text-stone-400">{zoom}%</span>
                   <button className="tool-button" onClick={() => setZoom((value) => Math.min(140, value + 10))} disabled={!activeBase || zoom >= 140} aria-label="Zoom in">+</button>
+                  <button className="tool-button" onClick={handleUndo} disabled={!activeBase || undoStack.length === 0}>Undo</button>
+                  <button className="tool-button" onClick={handleResetActive} disabled={!activeBase}>Reset</button>
                   <button className={`tool-button tool-toggle ${showGrid ? "is-on" : ""}`} onClick={() => setShowGrid((value) => !value)} disabled={!activeBase}>Grid</button>
                   <button className={`tool-button tool-toggle ${showLabels ? "is-on" : ""}`} onClick={() => setShowLabels((value) => !value)} disabled={!activeBase}>Names</button>
                   <button className="tool-button tool-export" onClick={handleExportJson} disabled={!activeBase}>Export JSON</button>
@@ -190,6 +300,7 @@ export default function Home() {
               </div>
 
               <div className="canvas-stage">
+                {buildingToPlace && <div className="placement-banner">Placing <strong>{buildingToPlace.name}</strong> · Click an empty grid tile. <button onClick={() => setBuildingToPlaceId(null)}>Cancel</button></div>}
                 {activeBase ? (
                   <div className="canvas-scroll">
                     <BaseCanvas
@@ -200,6 +311,8 @@ export default function Home() {
                       showLabels={showLabels}
                       showGrid={showGrid}
                       zoom={zoom}
+                      placingBuilding={Boolean(buildingToPlace)}
+                      onGridClick={handlePlaceAt}
                     />
                   </div>
                 ) : (
@@ -278,11 +391,55 @@ export default function Home() {
                     <div><span>Grid position</span><strong>{activeBuilding.x}, {activeBuilding.y}</strong></div>
                     <div><span>Footprint</span><strong>{activeBuilding.w} × {activeBuilding.h}</strong></div>
                   </div>
-                  <p className="mt-3 text-[11px] leading-5 text-stone-500">Selected from the current generated layout. Coordinates are measured from the top-left grid tile.</p>
+                  <div className="mt-4 grid grid-cols-2 gap-2">
+                    <label className="edit-field"><span>X coordinate</span><input type="number" min="0" max={(activeBase?.grid ?? 44) - (activeBuilding?.w ?? 1)} value={editX} onChange={(event) => setEditX(event.target.value)} /></label>
+                    <label className="edit-field"><span>Y coordinate</span><input type="number" min="0" max={(activeBase?.grid ?? 44) - (activeBuilding?.h ?? 1)} value={editY} onChange={(event) => setEditY(event.target.value)} /></label>
+                  </div>
+                  <div className="mt-3 flex gap-2">
+                    <button className="edit-action edit-action-primary" onClick={handleMoveSelected}>Move building</button>
+                    <button className="edit-action edit-action-danger" onClick={handleRemoveSelected}>Remove</button>
+                  </div>
+                  <p className="mt-3 text-[11px] leading-5 text-stone-500">Coordinates start at 0 from the top-left tile. Buildings cannot overlap or extend beyond the grid.</p>
                 </div>
               ) : (
                 <p className="mt-3 text-xs leading-5 text-stone-500">Select any building on the grid or in the building list to inspect its position and footprint.</p>
               )}
+              {editError && <p role="alert" className="mt-3 rounded-lg border border-rose-400/20 bg-rose-400/10 p-2.5 text-[11px] leading-5 text-rose-200">{editError}</p>}
+            </div>
+
+            <div className="side-panel">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="section-kicker">Add building</p>
+                <span className="text-[10px] text-stone-500">{availableBuildingDefs.length} available</span>
+              </div>
+              <input
+                value={catalogSearch}
+                onChange={(event) => setCatalogSearch(event.target.value)}
+                placeholder="Search available buildings…"
+                aria-label="Search available buildings"
+                disabled={!activeBase}
+                className="building-search mt-3"
+              />
+              <div className="building-list mt-3">
+                {!activeBase ? (
+                  <p className="p-3 text-xs text-stone-500">Generate a base to see available buildings.</p>
+                ) : availableBuildingDefs.length ? availableBuildingDefs.slice(0, 50).map((definition) => {
+                  const alreadyPlaced = activeBase.buildings.filter((building) => building.buildingId === definition.id).length;
+                  const availableCount = (definition.count[activeBase.th] ?? 0) - alreadyPlaced;
+                  return (
+                    <button
+                      key={definition.id}
+                      onClick={() => { setBuildingToPlaceId(definition.id); setSelectedBuildingId(null); setEditError(""); }}
+                      className={`building-row ${buildingToPlaceId === definition.id ? "building-row-selected" : ""}`}
+                    >
+                      <i style={{ backgroundColor: categories.find((item) => item.id === definition.category)?.color ?? "#aaa" }} />
+                      <span className="min-w-0 flex-1 truncate">{definition.name}</span>
+                      <span className="text-[10px] tabular-nums text-stone-500">×{availableCount}</span>
+                    </button>
+                  );
+                }) : <p className="p-3 text-xs text-stone-500">No more matching buildings are available to place.</p>}
+              </div>
+              <p className="mt-2 text-[10px] leading-4 text-stone-500">Choose a building, then click an empty tile on the grid. Unknown building footprints are withheld instead of guessed.</p>
             </div>
 
             <div className="side-panel">
