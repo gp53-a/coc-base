@@ -45,6 +45,7 @@ function normalizeImportedLayout(value: unknown): GeneratedBase {
   if (!TOWN_HALL_LEVELS.includes(candidate.th as TownHallLevel)) {
     throw new Error("The JSON contains an unsupported Town Hall level.");
   }
+  const townHall = candidate.th as TownHallLevel;
   if (candidate.type !== "loot" && candidate.type !== "war" && candidate.type !== "balanced") {
     throw new Error("The JSON does not contain a recognized base strategy.");
   }
@@ -80,7 +81,7 @@ function normalizeImportedLayout(value: unknown): GeneratedBase {
 
     const count = (counts.get(building.buildingId) ?? 0) + 1;
     counts.set(building.buildingId, count);
-    if (count > (definition.count[candidate.th] ?? 0)) {
+    if (count > (definition.count[townHall] ?? 0)) {
       throw new Error(`The JSON exceeds the available count for ${building.name}.`);
     }
 
@@ -98,7 +99,7 @@ function normalizeImportedLayout(value: unknown): GeneratedBase {
   }
 
   const base: Base = {
-    th: candidate.th,
+    th: townHall,
     type: candidate.type,
     grid: candidate.grid,
     buildings,
