@@ -488,6 +488,7 @@ export function scoreBase(
   const townHallDepth = calculateTownHallDepth(base);
   const edgeSafety = calculateEdgeSafety(base, defenses);
   const wallContinuity = calculateWallContinuity(base);
+  const trapPositioning = calculateTrapPositioning(base);
 
   let weightedScore = 0;
 
