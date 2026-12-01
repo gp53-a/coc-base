@@ -6,7 +6,9 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "test": "npm run test:compile && node --test tests/*.test.cjs",
+    "test:compile": "tsc --project tsconfig.test.json"
   },
   "dependencies": {
     "next": "16.4.6",
