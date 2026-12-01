@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import type { MouseEvent } from "react";
 import type { Base, BuildingCategory } from "@/types";
 
 const GRID_SIZE = 44;
@@ -117,7 +118,7 @@ export default function BaseCanvas({
     ctx.strokeRect(1, 1, CANVAS_SIZE - 2, CANVAS_SIZE - 2);
   }, [base, selectedBuildingId, visibleCategories, showLabels, showGrid]);
 
-  function getBuildingAtPointer(event: React.MouseEvent<HTMLCanvasElement>) {
+  function getBuildingAtPointer(event: MouseEvent<HTMLCanvasElement>) {
     const canvas = canvasRef.current;
     if (!canvas) return null;
     const rect = canvas.getBoundingClientRect();
