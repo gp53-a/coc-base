@@ -1,0 +1,715 @@
+
+import rawBuildingData from "../data/buildings.json";
+
+import type {
+  Base,
+  BaseType,
+  BuildingDef,
+  BuildingsDataset,
+  GeneratedBase,
+  TownHallLevel,
+} from "../types";
+
+import { scoreBase } from "./scoring";
+
+const GRID_SIZE = 44;
+const CANDIDATES_PER_STRATEGY = 200;
+
+const CENTER = GRID_SIZE / 2;
+
+// The three independent generation strategies.
+const STRATEGIES: BaseType[] = [
+  "loot",
+  "war",
+  "balanced",
+];
+
+const dataset = rawBuildingData as unknown as BuildingsDataset;
+
+const BUILDINGS = dataset.buildings;
+
+interface Position {
+  x: number;
+  y: number;
+}
+
+interface BuildingInstance {
+  definition: BuildingDef;
+  ordinal: number;
+}
+
+interface InstanceData {
+  instances: BuildingInstance[];
+  totalRequested: number;
+  skippedDimensions: {
+    name: string;
+    count: number;
+  }[];
+}
+
+// Create a shuffled copy of an array.
+function shuffle<T>(items: T[]): T[] {
+
+  const result = [...items];
+
+  for (let i = result.length - 1; i > 0; i--) {
+
+    const j = Math.floor(Math.random() * (i + 1));
+
+    [result[i], result[j]] = [
+      result[j],
+      result[i],
+    ];
+  }
+
+  return result;
+}
+
+// Read all buildings available at the selected Town Hall.
+function createInstances(th: TownHallLevel): InstanceData {
+
+  const instances: BuildingInstance[] = [];
+
+  const skippedDimensions: {
+    name: string;
+    count: number;
+  }[] = [];
+
+  let totalRequested = 0;
+
+  for (const definition of BUILDINGS) {
+
+    const count = definition.count[th] ?? 0;
+
+    if (count <= 0) continue;
+
+    totalRequested += count;
+
+    // Never guess an unknown building footprint.
+    if (
+      definition.width === null ||
+      definition.height === null ||
+      definition.width <= 0 ||
+      definition.height <= 0
+    ) {
+
+      skippedDimensions.push({
+        name: definition.name,
+        count,
+      });
+
+      continue;
+    }
+
+    for (let i = 0; i < count; i++) {
+
+      instances.push({
+        definition,
+        ordinal: i,
+      });
+
+    }
+  }
+
+  return {
+    instances,
+    totalRequested,
+    skippedDimensions,
+  };
+}
+
+// Check whether a rectangular building fits.
+function canOccupy(
+  occupied: Uint8Array,
+  x: number,
+  y: number,
+  width: number,
+  height: number
+): boolean {
+
+  if (
+    x < 0 ||
+    y < 0 ||
+    x + width > GRID_SIZE ||
+    y + height > GRID_SIZE
+  ) {
+    return false;
+  }
+
+  for (let row = y; row < y + height; row++) {
+
+    for (let col = x; col < x + width; col++) {
+
+      if (occupied[row * GRID_SIZE + col] !== 0) {
+        return false;
+      }
+
+    }
+  }
+
+  return true;
+}
+
+// Mark building cells as occupied.
+function markOccupied(
+  occupied: Uint8Array,
+  x: number,
+  y: number,
+  width: number,
+  height: number
+): void {
+
+  for (let row = y; row < y + height; row++) {
+
+    for (let col = x; col < x + width; col++) {
+
+      occupied[row * GRID_SIZE + col] = 1;
+
+    }
+  }
+}
+
+// Decide how far from the center a building should be.
+function getTargetRadius(
+  definition: BuildingDef,
+  type: BaseType
+): number {
+
+  if (definition.id === "town_hall") {
+
+    if (type === "war") return 2;
+    if (type === "loot") return 16;
+
+    return 6;
+  }
+
+  if (definition.id === "clan_castle") {
+
+    if (type === "war") return 4;
+    if (type === "loot") return 11;
+
+    return 8;
+  }
+
+  if (definition.category === "storage") {
+
+    if (type === "loot") return 8;
+    if (type === "war") return 17;
+
+    return 11;
+  }
+
+  if (definition.category === "defense") {
+
+    if (type === "war") return 11;
+
+    return 13;
+  }
+
+  if (definition.category === "trap") return 15;
+
+  if (definition.category === "wall") return 16;
+
+  if (definition.category === "resource") return 19;
+
+  if (definition.category === "army") return 19;
+
+  return 19;
+}
+
+// Find a free location close to the preferred ring.
+function findPosition(
+  definition: BuildingDef,
+  type: BaseType,
+  occupied: Uint8Array
+): Position | null {
+
+  const width = definition.width!;
+  const height = definition.height!;
+
+  const targetRadius = Math.max(
+    1,
+    Math.min(
+      22,
+      getTargetRadius(definition, type) +
+      (Math.random() - 0.5) * 3
+    )
+  );
+
+  let bestPosition: Position | null = null;
+  let bestCost = Infinity;
+
+  // Random search first.
+  for (let attempt = 0; attempt < 64; attempt++) {
+
+    const x = Math.floor(
+      Math.random() * (GRID_SIZE - width + 1)
+    );
+
+    const y = Math.floor(
+      Math.random() * (GRID_SIZE - height + 1)
+    );
+
+    if (
+      !canOccupy(
+        occupied,
+        x,
+        y,
+        width,
+        height
+      )
+    ) {
+      continue;
+    }
+
+    const centerX = x + width / 2;
+    const centerY = y + height / 2;
+
+    const currentRadius = Math.hypot(
+      centerX - CENTER,
+      centerY - CENTER
+    );
+
+    const cost =
+      Math.abs(currentRadius - targetRadius) +
+      Math.random() * 2;
+
+    if (cost < bestCost) {
+
+      bestCost = cost;
+
+      bestPosition = { x, y };
+
+    }
+  }
+
+  if (bestPosition !== null) {
+    return bestPosition;
+  }
+
+  // Fallback: scan every possible grid position.
+  for (
+    let y = 0;
+    y <= GRID_SIZE - height;
+    y++
+  ) {
+
+    for (
+      let x = 0;
+      x <= GRID_SIZE - width;
+      x++
+    ) {
+
+      if (
+        !canOccupy(
+          occupied,
+          x,
+          y,
+          width,
+          height
+        )
+      ) {
+        continue;
+      }
+
+      const currentRadius = Math.hypot(
+        x + width / 2 - CENTER,
+        y + height / 2 - CENTER
+      );
+
+      const cost = Math.abs(
+        currentRadius - targetRadius
+      );
+
+      if (cost < bestCost) {
+
+        bestCost = cost;
+
+        bestPosition = { x, y };
+
+      }
+    }
+  }
+
+  return bestPosition;
+}
+
+// Add one building to a base.
+function addBuilding(
+  base: Base,
+  occupied: Uint8Array,
+  instance: BuildingInstance,
+  position: Position
+): void {
+
+  const definition = instance.definition;
+
+  const width = definition.width!;
+  const height = definition.height!;
+
+  markOccupied(
+    occupied,
+    position.x,
+    position.y,
+    width,
+    height
+  );
+
+  base.buildings.push({
+
+    id: `${definition.id}-${instance.ordinal}`,
+
+    buildingId: definition.id,
+
+    name: definition.name,
+
+    category: definition.category,
+
+    x: position.x,
+    y: position.y,
+
+    w: width,
+    h: height,
+
+  });
+}
+
+// Place a building using its strategic radius.
+function tryPlace(
+  base: Base,
+  occupied: Uint8Array,
+  instance: BuildingInstance
+): boolean {
+
+  const position = findPosition(
+    instance.definition,
+    base.type,
+    occupied
+  );
+
+  if (!position) return false;
+
+  addBuilding(
+    base,
+    occupied,
+    instance,
+    position
+  );
+
+  return true;
+}
+
+// Create square wall ring coordinates.
+function createSquareRing(radius: number): Position[] {
+
+  const min = Math.max(
+    0,
+    Math.floor(CENTER - radius)
+  );
+
+  const max = Math.min(
+    GRID_SIZE - 1,
+    Math.ceil(CENTER + radius)
+  );
+
+  const positions: Position[] = [];
+
+  for (let x = min; x <= max; x++) {
+
+    positions.push({ x, y: min });
+    positions.push({ x, y: max });
+
+  }
+
+  for (let y = min + 1; y < max; y++) {
+
+    positions.push({ x: min, y });
+    positions.push({ x: max, y });
+
+  }
+
+  return positions;
+}
+
+// Give walls a structured initial placement.
+// This is an MVP ring layout, not yet a hand-optimized compartment design.
+function placeWalls(
+  base: Base,
+  occupied: Uint8Array,
+  wallInstances: BuildingInstance[]
+): number {
+
+  if (wallInstances.length === 0) return 0;
+
+  const radii =
+    base.type === "loot"
+      ? [9, 13, 17, 20]
+      : base.type === "war"
+        ? [7, 11, 15, 19]
+        : [8, 12, 16, 20];
+
+  const positions = radii.flatMap(
+    (radius) => createSquareRing(radius)
+  );
+
+  const start = Math.floor(
+    Math.random() * positions.length
+  );
+
+  const orderedPositions = [
+    ...positions.slice(start),
+    ...positions.slice(0, start),
+  ];
+
+  let placedCount = 0;
+
+  for (
+    let i = 0;
+    i < orderedPositions.length &&
+    placedCount < wallInstances.length;
+    i++
+  ) {
+
+    // Leave occasional gaps in the wall rings.
+    if (i % 13 === 0) continue;
+
+    const position = orderedPositions[i];
+
+    if (
+      !canOccupy(
+        occupied,
+        position.x,
+        position.y,
+        1,
+        1
+      )
+    ) {
+      continue;
+    }
+
+    addBuilding(
+      base,
+      occupied,
+      wallInstances[placedCount],
+      position
+    );
+
+    placedCount++;
+  }
+
+  // Attempt to place remaining walls in other free cells.
+  for (
+    let i = placedCount;
+    i < wallInstances.length;
+    i++
+  ) {
+
+    const placed = tryPlace(
+      base,
+      occupied,
+      wallInstances[i]
+    );
+
+    if (placed) {
+      placedCount++;
+    }
+  }
+
+  return wallInstances.length - placedCount;
+}
+
+// Give important buildings priority over fillers.
+function getCorePriority(
+  definition: BuildingDef,
+  type: BaseType
+): number {
+
+  if (definition.id === "town_hall") return 0;
+
+  if (
+    type === "loot" &&
+    definition.category === "storage"
+  ) return 1;
+
+  if (definition.id === "clan_castle") return 2;
+
+  if (definition.category === "defense") return 3;
+
+  if (definition.category === "storage") return 4;
+
+  return 5;
+}
+
+// Build one randomized candidate.
+function buildCandidate(
+  th: TownHallLevel,
+  type: BaseType
+): GeneratedBase {
+
+  const base: Base = {
+    th,
+    type,
+    grid: GRID_SIZE,
+    buildings: [],
+  };
+
+  const occupied = new Uint8Array(
+    GRID_SIZE * GRID_SIZE
+  );
+
+  const data = createInstances(th);
+
+  const instances = shuffle(data.instances);
+
+  const core = instances
+    .filter((item) =>
+      item.definition.id === "town_hall" ||
+      item.definition.id === "clan_castle" ||
+      item.definition.category === "storage" ||
+      item.definition.category === "defense"
+    )
+    .sort(
+      (a, b) =>
+        getCorePriority(a.definition, type) -
+        getCorePriority(b.definition, type)
+    );
+
+  const walls = instances.filter(
+    (item) => item.definition.category === "wall"
+  );
+
+  const remaining = shuffle(
+    instances.filter(
+      (item) =>
+        item.definition.id !== "town_hall" &&
+        item.definition.id !== "clan_castle" &&
+        item.definition.category !== "storage" &&
+        item.definition.category !== "defense" &&
+        item.definition.category !== "wall"
+    )
+  );
+
+  let unplacedCount = data.skippedDimensions.reduce(
+    (total, item) => total + item.count,
+    0
+  );
+
+  // Phase 1: Town Hall, storages and defenses.
+  for (const instance of core) {
+
+    if (
+      !tryPlace(base, occupied, instance)
+    ) {
+      unplacedCount++;
+    }
+
+  }
+
+  // Phase 2: Walls.
+  unplacedCount += placeWalls(
+    base,
+    occupied,
+    walls
+  );
+
+  // Phase 3: Traps, resources, army buildings and other structures.
+  for (const instance of remaining) {
+
+    if (
+      !tryPlace(base, occupied, instance)
+    ) {
+      unplacedCount++;
+    }
+
+  }
+
+  const warnings: string[] = [];
+
+  if (data.skippedDimensions.length > 0) {
+
+    const names = data.skippedDimensions
+      .map((item) => `${item.name} (${item.count})`)
+      .join(", ");
+
+    warnings.push(
+      `Skipped buildings with unknown dimensions: ${names}.`
+    );
+  }
+
+  if (unplacedCount > data.skippedDimensions.reduce(
+    (total, item) => total + item.count,
+    0
+  )) {
+
+    warnings.push(
+      `${unplacedCount - data.skippedDimensions.reduce(
+        (total, item) => total + item.count,
+        0
+      )} buildings could not be placed because of grid space or collisions.`
+    );
+
+  }
+
+  const score = scoreBase(
+    base,
+    unplacedCount,
+    data.totalRequested
+  );
+
+  return {
+    ...base,
+    score,
+    warnings,
+  };
+}
+
+// Generate one best result for each strategy.
+export async function generateBases(
+  th: TownHallLevel
+): Promise<GeneratedBase[]> {
+
+  const results: GeneratedBase[] = [];
+
+  for (const strategy of STRATEGIES) {
+
+    let bestBase: GeneratedBase | null = null;
+
+    for (
+      let candidate = 0;
+      candidate < CANDIDATES_PER_STRATEGY;
+      candidate++
+    ) {
+
+      const current = buildCandidate(
+        th,
+        strategy
+      );
+
+      if (
+        bestBase === null ||
+        current.score > bestBase.score
+      ) {
+        bestBase = current;
+      }
+
+      // Let the browser update the loading indicator.
+      if (candidate % 5 === 4) {
+
+        await new Promise<void>((resolve) => {
+          setTimeout(resolve, 0);
+        });
+
+      }
+    }
+
+    if (bestBase === null) {
+      throw new Error(
+        `Could not generate a ${strategy} base.`
+      );
+    }
+
+    results.push(bestBase);
+  }
+
+  return results;
+}

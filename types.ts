@@ -72,11 +72,9 @@ export interface BuildingsDataset {
 
 // Available base generation types.
 export type BaseType =
-  | "ground"
-  | "air"
+  | "loot"
   | "war"
-  | "builder";
-
+  | "balanced";
 // An individual building placed on the grid.
 export interface PlacedBuilding {
   id: string;
@@ -96,4 +94,8 @@ export interface Base {
   type: BaseType;
   grid: number;
   buildings: PlacedBuilding[];
+}
+export interface GeneratedBase extends Base {
+  score: number;
+  warnings: string[];
 }
