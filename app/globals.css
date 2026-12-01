@@ -163,3 +163,28 @@ button:disabled { cursor: not-allowed; opacity: .42; }
   .canvas-scroll { max-height:68vh; }
   .base-canvas-frame { min-width:min(100%,360px); }
 }
+
+.placement-banner {
+  position:absolute; z-index:3; top:8px; left:8px; right:8px;
+  border:1px solid rgba(217,182,108,.38); border-radius:8px;
+  background:rgba(45,39,27,.97); padding:8px 11px;
+  color:#d9cba9; font-size:11px; text-align:center;
+  box-shadow:0 6px 24px rgba(0,0,0,.25);
+}
+.placement-banner strong { color:#f0ce84; }
+.placement-banner button { margin-left:8px; color:#e7a27b; font-weight:800; }
+.edit-field { display:block; min-width:0; }
+.edit-field span { display:block; margin-bottom:5px; color:#8b8475; font-size:10px; }
+.edit-field input {
+  width:100%; height:34px; border:1px solid rgba(210,194,157,.17); border-radius:7px;
+  background:#22231c; padding:0 9px; color:#eee7d8; font-size:12px; outline:none;
+}
+.edit-field input:focus { border-color:rgba(217,182,108,.55); }
+.edit-action {
+  flex:1; border:1px solid rgba(210,194,157,.16); border-radius:8px;
+  padding:8px 10px; font-size:11px; font-weight:800; transition:background .2s,border-color .2s;
+}
+.edit-action-primary { border-color:rgba(217,182,108,.34); background:rgba(174,127,58,.15); color:#e8c77e; }
+.edit-action-primary:hover { background:rgba(174,127,58,.25); }
+.edit-action-danger { border-color:rgba(220,112,105,.25); background:rgba(170,60,55,.09); color:#e69a91; }
+.edit-action-danger:hover { background:rgba(170,60,55,.18); }
