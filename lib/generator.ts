@@ -11,6 +11,7 @@ import type {
 } from "../types";
 
 import { scoreBase } from "./scoring";
+import { validateGeneratedBases } from "./validation";
 
 const GRID_SIZE = 44;
 const CANDIDATES_PER_STRATEGY = 200;
@@ -431,86 +432,51 @@ function createSquareRing(radius: number): Position[] {
   return positions;
 }
 
-// Give walls a structured initial placement.
-// This is an MVP ring layout, not yet a hand-optimized compartment design.
+// Build closed, nested wall compartments before placing buildings.
+// Each strategy uses different compartment radii so the generated layouts
+// do not share the same wall skeleton.
+function getWallRadii(type: BaseType): number[] {
+  if (type === "loot") return [8, 13, 18, 21];
+  if (type === "war") return [6, 11, 16, 21];
+  return [7, 12, 17, 21];
+}
+
+function rotateRing(positions: Position[]): Position[] {
+  if (positions.length < 2) return positions;
+  const start = Math.floor(Math.random() * positions.length);
+  return [...positions.slice(start), ...positions.slice(0, start)];
+}
+
+// Place wall pieces as complete inner rings first, then continue outward.
+// A partial outer ring is less useful than a closed inner compartment, so
+// rings are never globally shuffled together.
 function placeWalls(
   base: Base,
   occupied: Uint8Array,
   wallInstances: BuildingInstance[]
 ): number {
-
   if (wallInstances.length === 0) return 0;
-
-  const radii =
-    base.type === "loot"
-      ? [9, 13, 17, 20]
-      : base.type === "war"
-        ? [7, 11, 15, 19]
-        : [8, 12, 16, 20];
-
-  const positions = radii.flatMap(
-    (radius) => createSquareRing(radius)
-  );
-
-  const start = Math.floor(
-    Math.random() * positions.length
-  );
-
-  const orderedPositions = [
-    ...positions.slice(start),
-    ...positions.slice(0, start),
-  ];
 
   let placedCount = 0;
 
-  for (
-    let i = 0;
-    i < orderedPositions.length &&
-    placedCount < wallInstances.length;
-    i++
-  ) {
+  for (const radius of getWallRadii(base.type)) {
+    if (placedCount >= wallInstances.length) break;
 
-    // Leave occasional gaps in the wall rings.
-    if (i % 13 === 0) continue;
+    const ring = rotateRing(createSquareRing(radius));
 
-    const position = orderedPositions[i];
+    for (const position of ring) {
+      if (placedCount >= wallInstances.length) break;
 
-    if (
-      !canOccupy(
+      if (!canOccupy(occupied, position.x, position.y, 1, 1)) {
+        continue;
+      }
+
+      addBuilding(
+        base,
         occupied,
-        position.x,
-        position.y,
-        1,
-        1
-      )
-    ) {
-      continue;
-    }
-
-    addBuilding(
-      base,
-      occupied,
-      wallInstances[placedCount],
-      position
-    );
-
-    placedCount++;
-  }
-
-  // Attempt to place remaining walls in other free cells.
-  for (
-    let i = placedCount;
-    i < wallInstances.length;
-    i++
-  ) {
-
-    const placed = tryPlace(
-      base,
-      occupied,
-      wallInstances[i]
-    );
-
-    if (placed) {
+        wallInstances[placedCount],
+        position
+      );
       placedCount++;
     }
   }
@@ -594,25 +560,23 @@ function buildCandidate(
     0
   );
 
-  // Phase 1: Town Hall, storages and defenses.
-  for (const instance of core) {
-
-    if (
-      !tryPlace(base, occupied, instance)
-    ) {
-      unplacedCount++;
-    }
-
-  }
-
-  // Phase 2: Walls.
+  // Phase 1: Establish the strategy-specific wall compartments.
+  // Placing walls first reserves continuous defensive boundaries.
   unplacedCount += placeWalls(
     base,
     occupied,
     walls
   );
 
-  // Phase 3: Traps, resources, army buildings and other structures.
+  // Phase 2: Place the Town Hall, Clan Castle, storages and defenses
+  // in the free compartments using their strategy-specific target radii.
+  for (const instance of core) {
+    if (!tryPlace(base, occupied, instance)) {
+      unplacedCount++;
+    }
+  }
+
+  // Phase 3: Place traps, resources, army buildings and other structures.
   for (const instance of remaining) {
 
     if (
@@ -709,6 +673,13 @@ export async function generateBases(
     }
 
     results.push(bestBase);
+  }
+
+  const validationIssues = validateGeneratedBases(results, th);
+  if (validationIssues.length > 0) {
+    throw new Error(
+      `Generated layouts failed validation: ${validationIssues.slice(0, 8).join(" ")}`
+    );
   }
 
   return results;
