@@ -26,6 +26,8 @@ interface BaseCanvasProps {
   showLabels: boolean;
   showGrid: boolean;
   zoom: number;
+  placingBuilding: boolean;
+  onGridClick: (x: number, y: number) => void;
 }
 
 export default function BaseCanvas({
@@ -36,6 +38,8 @@ export default function BaseCanvas({
   showLabels,
   showGrid,
   zoom,
+  placingBuilding,
+  onGridClick,
 }: BaseCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
@@ -118,18 +122,27 @@ export default function BaseCanvas({
     ctx.strokeRect(1, 1, CANVAS_SIZE - 2, CANVAS_SIZE - 2);
   }, [base, selectedBuildingId, visibleCategories, showLabels, showGrid]);
 
-  function getBuildingAtPointer(event: MouseEvent<HTMLCanvasElement>) {
+  function getTileAtPointer(event: MouseEvent<HTMLCanvasElement>) {
     const canvas = canvasRef.current;
     if (!canvas) return null;
     const rect = canvas.getBoundingClientRect();
     const tileX = Math.floor(((event.clientX - rect.left) / rect.width) * GRID_SIZE);
     const tileY = Math.floor(((event.clientY - rect.top) / rect.height) * GRID_SIZE);
+    if (tileX < 0 || tileY < 0 || tileX >= GRID_SIZE || tileY >= GRID_SIZE) return null;
+    return { x: tileX, y: tileY };
+  }
 
+  function getBuildingAtTile(x: number, y: number) {
     return [...base.buildings].reverse().find((building) =>
       visibleCategories.includes(building.category) &&
-      tileX >= building.x && tileX < building.x + building.w &&
-      tileY >= building.y && tileY < building.y + building.h
+      x >= building.x && x < building.x + building.w &&
+      y >= building.y && y < building.y + building.h
     ) ?? null;
+  }
+
+  function getBuildingAtPointer(event: MouseEvent<HTMLCanvasElement>) {
+    const tile = getTileAtPointer(event);
+    return tile ? getBuildingAtTile(tile.x, tile.y) : null;
   }
 
   function handleDownloadPng() {
@@ -152,22 +165,32 @@ export default function BaseCanvas({
         style={{ width: "100%" }}
         role="img"
         aria-label={`Clash of Clans ${base.th} ${base.type} base layout. Select a building to inspect it.`}
-        onClick={(event) => onSelectBuilding(getBuildingAtPointer(event)?.id ?? null)}
+        onClick={(event) => {
+          const tile = getTileAtPointer(event);
+          if (!tile) return;
+          if (placingBuilding) {
+            onGridClick(tile.x, tile.y);
+            return;
+          }
+          onSelectBuilding(getBuildingAtTile(tile.x, tile.y)?.id ?? null);
+        }}
         onMouseMove={(event) => {
           const building = getBuildingAtPointer(event);
           const canvas = canvasRef.current;
           if (canvas) {
-            canvas.style.cursor = building ? "pointer" : "crosshair";
-            canvas.title = building
-              ? `${building.name} · ${building.w} × ${building.h} · grid ${building.x}, ${building.y}`
-              : "Click a building to inspect it";
+            canvas.style.cursor = placingBuilding ? "crosshair" : building ? "pointer" : "default";
+            canvas.title = placingBuilding
+              ? "Click an empty tile to place the selected building"
+              : building
+                ? `${building.name} · ${building.w} × ${building.h} · grid ${building.x}, ${building.y}`
+                : "Click a building to inspect it";
           }
         }}
         onMouseLeave={() => {
           const canvas = canvasRef.current;
           if (canvas) {
-            canvas.style.cursor = "crosshair";
-            canvas.title = "Click a building to inspect it";
+            canvas.style.cursor = placingBuilding ? "crosshair" : "default";
+            canvas.title = placingBuilding ? "Click an empty tile to place the selected building" : "Click a building to inspect it";
           }
         }}
       />
