@@ -1,12 +1,14 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import type { ChangeEvent } from "react";
 import rawBuildingData from "@/data/buildings.json";
 import { moveBuilding, placeBuilding, removeBuilding } from "@/lib/grid";
 import { getBuildingCompleteness, scoreEditedBase } from "@/lib/scoring";
 import BaseCanvas from "@/components/BaseCanvas";
 import { generateBases } from "@/lib/generator";
 import { TOWN_HALL_LEVELS } from "@/types";
+import { downloadExportPack, downloadLayoutJson } from "@/lib/exportPack";
 import type { Base, BaseType, BuildingCategory, BuildingDef, BuildingsDataset, GeneratedBase, TownHallLevel } from "@/types";
 
 const buildingDataset = rawBuildingData as unknown as BuildingsDataset;
@@ -34,6 +36,83 @@ const categories: { id: BuildingCategory; label: string; color: string }[] = [
   { id: "other", label: "Other", color: "#b18ac0" },
 ];
 
+function normalizeImportedLayout(value: unknown): GeneratedBase {
+  if (!value || typeof value !== "object") {
+    throw new Error("The selected file is not a Clash Lab layout JSON.");
+  }
+
+  const candidate = value as Partial<GeneratedBase>;
+  if (!TOWN_HALL_LEVELS.includes(candidate.th as TownHallLevel)) {
+    throw new Error("The JSON contains an unsupported Town Hall level.");
+  }
+  if (candidate.type !== "loot" && candidate.type !== "war" && candidate.type !== "balanced") {
+    throw new Error("The JSON does not contain a recognized base strategy.");
+  }
+  if (candidate.grid !== 44 || !Array.isArray(candidate.buildings)) {
+    throw new Error("The JSON layout has an unsupported grid or missing building list.");
+  }
+
+  const buildings = candidate.buildings as GeneratedBase["buildings"];
+  const occupied = new Set<number>();
+  const counts = new Map<string, number>();
+  const validCategories: BuildingCategory[] = ["defense", "trap", "wall", "storage", "resource", "army", "other"];
+  const ids = new Set<string>();
+
+  for (const building of buildings) {
+    if (
+      !building || typeof building.id !== "string" || !building.id ||
+      typeof building.buildingId !== "string" || typeof building.name !== "string" ||
+      !validCategories.includes(building.category) ||
+      ![building.x, building.y, building.w, building.h].every(Number.isInteger) ||
+      building.x < 0 || building.y < 0 || building.w <= 0 || building.h <= 0 ||
+      building.x + building.w > candidate.grid || building.y + building.h > candidate.grid
+    ) {
+      throw new Error("The JSON contains an invalid building or grid coordinate.");
+    }
+    if (ids.has(building.id)) throw new Error("The JSON contains duplicate building identifiers.");
+    ids.add(building.id);
+
+    const definition = buildingDataset.buildings.find((item) => item.id === building.buildingId);
+    if (!definition) throw new Error(`Unknown building in JSON: ${building.name}.`);
+    if (definition.width !== building.w || definition.height !== building.h) {
+      throw new Error(`The footprint for ${building.name} does not match the current building data.`);
+    }
+
+    const count = (counts.get(building.buildingId) ?? 0) + 1;
+    counts.set(building.buildingId, count);
+    if (count > (definition.count[candidate.th] ?? 0)) {
+      throw new Error(`The JSON exceeds the available count for ${building.name}.`);
+    }
+
+    for (let y = building.y; y < building.y + building.h; y++) {
+      for (let x = building.x; x < building.x + building.w; x++) {
+        const index = y * candidate.grid + x;
+        if (occupied.has(index)) throw new Error(`The JSON contains overlapping buildings near (${x}, ${y}).`);
+        occupied.add(index);
+      }
+    }
+  }
+
+  if (buildings.filter((building) => building.buildingId === "town_hall").length !== 1) {
+    throw new Error("A valid layout must contain exactly one Town Hall.");
+  }
+
+  const base: Base = {
+    th: candidate.th,
+    type: candidate.type,
+    grid: candidate.grid,
+    buildings,
+  };
+  const completeness = getBuildingCompleteness(base);
+  return {
+    ...base,
+    score: scoreEditedBase(base),
+    warnings: completeness.missing > 0
+      ? [`${completeness.missing} building(s) are not currently placed in this layout.`]
+      : [],
+  };
+}
+
 export default function Home() {
   const [townHall, setTownHall] = useState<TownHallLevel>("TH13");
   const [results, setResults] = useState<GeneratedBase[]>([]);
@@ -53,6 +132,10 @@ export default function Home() {
   const [editX, setEditX] = useState("");
   const [editY, setEditY] = useState("");
   const [editError, setEditError] = useState("");
+  const [exportingPack, setExportingPack] = useState(false);
+  const [importMessage, setImportMessage] = useState("");
+  const [importFileError, setImportFileError] = useState("");
+  const importFileRef = useRef<HTMLInputElement>(null);
 
   const activeBase = useMemo(() => results.find((base) => base.type === activeType), [results, activeType]);
   const activeStrategy = strategies.find((strategy) => strategy.id === activeType)!;
@@ -118,13 +201,62 @@ export default function Home() {
 
   function handleExportJson() {
     if (!activeBase) return;
-    const blob = new Blob([JSON.stringify(activeBase, null, 2)], { type: "application/json" });
-    const url = URL.createObjectURL(blob);
-    const anchor = document.createElement("a");
-    anchor.href = url;
-    anchor.download = `clash-lab-${activeBase.th.toLowerCase()}-${activeBase.type}.json`;
-    anchor.click();
-    URL.revokeObjectURL(url);
+    downloadLayoutJson(activeBase);
+  }
+
+  async function handleExportPack() {
+    if (results.length !== 3) return;
+    setExportingPack(true);
+    setError("");
+    try {
+      await downloadExportPack(results);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not create the Export Pack.");
+    } finally {
+      setExportingPack(false);
+    }
+  }
+
+  async function handleImportJson(event: ChangeEvent<HTMLInputElement>) {
+    const input = event.currentTarget;
+    const file = input.files?.[0];
+    if (!file) return;
+
+    setImportFileError("");
+    setImportMessage("");
+    setError("");
+    try {
+      const parsed: unknown = JSON.parse(await file.text());
+      const payload = parsed && typeof parsed === "object" ? parsed as { layouts?: unknown } : null;
+      const rawLayouts = payload && Array.isArray(payload.layouts) ? payload.layouts : [parsed];
+      if (rawLayouts.length < 1 || rawLayouts.length > 3) {
+        throw new Error("Import one layout JSON or a Clash Lab Export Pack JSON containing three layouts.");
+      }
+
+      const imported = rawLayouts.map(normalizeImportedLayout);
+      if (new Set(imported.map((base) => base.type)).size !== imported.length) {
+        throw new Error("The JSON contains duplicate strategy layouts.");
+      }
+      if (new Set(imported.map((base) => base.th)).size !== 1) {
+        throw new Error("All layouts in one import must use the same Town Hall level.");
+      }
+
+      const strategyOrder: BaseType[] = ["loot", "war", "balanced"];
+      imported.sort((a, b) => strategyOrder.indexOf(a.type) - strategyOrder.indexOf(b.type));
+      setResults(imported);
+      setOriginalResults(imported);
+      setUndoStack([]);
+      setTownHall(imported[0].th);
+      setActiveType(imported[0].type);
+      setSelectedBuildingId(null);
+      setBuildingToPlaceId(null);
+      setSearchTerm("");
+      setImportMessage(`Imported ${imported.length} layout${imported.length === 1 ? "" : "s"} successfully.`);
+    } catch (err) {
+      setImportFileError(err instanceof Error ? err.message : "Could not read that layout JSON.");
+    } finally {
+      input.value = "";
+    }
   }
 
   function applyBaseEdit(nextBase: Base) {
@@ -301,10 +433,20 @@ export default function Home() {
                   <button className="tool-button" onClick={handleResetActive} disabled={!activeBase}>Reset</button>
                   <button className={`tool-button tool-toggle ${showGrid ? "is-on" : ""}`} onClick={() => setShowGrid((value) => !value)} disabled={!activeBase}>Grid</button>
                   <button className={`tool-button tool-toggle ${showLabels ? "is-on" : ""}`} onClick={() => setShowLabels((value) => !value)} disabled={!activeBase}>Names</button>
-                  <button className="tool-button tool-export" onClick={handleExportJson} disabled={!activeBase}>Export JSON</button>
+                  <button className="tool-button" onClick={() => importFileRef.current?.click()} disabled={loading}>Import JSON</button>
+                  <button className="tool-button" onClick={handleExportJson} disabled={!activeBase}>Export JSON</button>
+                  <button className="tool-button tool-export" onClick={handleExportPack} disabled={results.length !== 3 || exportingPack}>
+                    {exportingPack ? "Preparing ZIP…" : "Download Export Pack"}
+                  </button>
+                  <input ref={importFileRef} type="file" accept=".json,application/json" className="hidden" onChange={handleImportJson} />
                 </div>
               </div>
 
+              {(importMessage || importFileError) && (
+                <div className={`mx-4 mt-3 rounded-lg border px-3 py-2 text-xs ${importFileError ? "border-rose-400/20 bg-rose-400/10 text-rose-200" : "border-emerald-400/20 bg-emerald-400/5 text-emerald-200"}`}>
+                  {importFileError || importMessage}
+                </div>
+              )}
               <div className="canvas-stage">
                 {buildingToPlace && <div className="placement-banner">Placing <strong>{buildingToPlace.name}</strong> · Click an empty grid tile. <button onClick={() => setBuildingToPlaceId(null)}>Cancel</button></div>}
                 {activeBase ? (
