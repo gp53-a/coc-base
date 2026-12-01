@@ -65,6 +65,8 @@ export default function Home() {
     setEditError("");
   }, [activeBuilding?.id, activeBuilding?.x, activeBuilding?.y]);
 
+  const activeCompleteness = useMemo(() => activeBase ? getBuildingCompleteness(activeBase) : null, [activeBase]);
+
   const buildingCounts = useMemo(() => {
     const counts = Object.fromEntries(categories.map((item) => [item.id, 0])) as Record<BuildingCategory, number>;
     for (const building of activeBase?.buildings ?? []) counts[building.category] += 1;
@@ -157,6 +159,10 @@ export default function Home() {
 
   function handleRemoveSelected() {
     if (!activeBase || !activeBuilding) return;
+    if (activeBuilding.buildingId === "town_hall") {
+      setEditError("The Town Hall must remain in the layout.");
+      return;
+    }
     const updated = removeBuilding(activeBase, activeBuilding.id);
     applyBaseEdit(updated);
     setSelectedBuildingId(null);
@@ -362,7 +368,9 @@ export default function Home() {
                   <p className="mt-4 text-sm leading-6 text-stone-400">{activeStrategy.description}</p>
                   <div className="stat-grid mt-5">
                     <div className="stat-tile"><span>Town Hall</span><strong>{activeBase.th}</strong></div>
-                    <div className="stat-tile"><span>Buildings placed</span><strong>{activeBase.buildings.length}</strong></div>
+                    <div className="stat-tile"><span>Placed / expected</span><strong>{activeCompleteness?.placed ?? activeBase.buildings.length}/{activeCompleteness?.expected ?? "—"}</strong></div>
+                    <div className="stat-tile"><span>Missing</span><strong>{activeCompleteness?.missing ?? "—"}</strong></div>
+                    <div className="stat-tile"><span>Grid size</span><strong>{activeBase.grid} × {activeBase.grid}</strong></div>
                   </div>
                 </>
               ) : (
@@ -429,7 +437,7 @@ export default function Home() {
                   return (
                     <button
                       key={definition.id}
-                      onClick={() => { setBuildingToPlaceId(definition.id); setSelectedBuildingId(null); setEditError(""); }}
+                      onClick={() => { setBuildingToPlaceId(definition.id); setSelectedBuildingId(null); setVisibleCategories((current) => current.includes(definition.category) ? current : [...current, definition.category]); setEditError(""); }}
                       className={`building-row ${buildingToPlaceId === definition.id ? "building-row-selected" : ""}`}
                     >
                       <i style={{ backgroundColor: categories.find((item) => item.id === definition.category)?.color ?? "#aaa" }} />
@@ -461,7 +469,7 @@ export default function Home() {
                 ) : filteredBuildings.length ? filteredBuildings.slice(0, 80).map((building) => (
                   <button
                     key={building.id}
-                    onClick={() => setSelectedBuildingId(building.id)}
+                    onClick={() => { setSelectedBuildingId(building.id); setBuildingToPlaceId(null); setVisibleCategories((current) => current.includes(building.category) ? current : [...current, building.category]); }}
                     className={`building-row ${selectedBuildingId === building.id ? "building-row-selected" : ""}`}
                   >
                     <i style={{ backgroundColor: categories.find((item) => item.id === building.category)?.color ?? "#aaa" }} />
