@@ -127,3 +127,47 @@ export function removeBuilding(
     ),
   };
 }
+
+
+// Move an existing building without allowing collisions or off-grid placement.
+export function moveBuilding(
+  base: Base,
+  placedBuildingId: string,
+  x: number,
+  y: number
+): Base {
+  const target = base.buildings.find((building) => building.id === placedBuildingId);
+
+  if (!target) {
+    throw new Error("The selected building is no longer in this layout.");
+  }
+
+  if (!Number.isInteger(x) || !Number.isInteger(y)) {
+    throw new Error("Grid coordinates must be whole numbers.");
+  }
+
+  if (x < 0 || y < 0 || x + target.w > base.grid || y + target.h > base.grid) {
+    throw new Error(`${target.name} must stay inside the ${base.grid} × ${base.grid} grid.`);
+  }
+
+  const collision = base.buildings.find((building) => {
+    if (building.id === placedBuildingId) return false;
+    return (
+      x < building.x + building.w &&
+      x + target.w > building.x &&
+      y < building.y + building.h &&
+      y + target.h > building.y
+    );
+  });
+
+  if (collision) {
+    throw new Error(`${target.name} would overlap ${collision.name}.`);
+  }
+
+  return {
+    ...base,
+    buildings: base.buildings.map((building) =>
+      building.id === placedBuildingId ? { ...building, x, y } : building
+    ),
+  };
+}
