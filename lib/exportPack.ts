@@ -294,7 +294,16 @@ function zipStored(entries: ZipEntry[]): Blob {
   endView.setUint32(16, localOffset, true);
   endView.setUint16(20, 0, true);
 
-  return new Blob([...localParts, ...centralParts, end], { type: "application/zip" });
+  const toOwnedArrayBuffer = (bytes: Uint8Array): ArrayBuffer => {
+    const buffer = new ArrayBuffer(bytes.byteLength);
+    new Uint8Array(buffer).set(bytes);
+    return buffer;
+  };
+
+  // BlobPart expects ArrayBuffer-backed views. Copy ZIP segments into owned
+  // ArrayBuffers so TypeScript does not infer ArrayBufferLike/SharedArrayBuffer.
+  const parts = [...localParts, ...centralParts, end].map(toOwnedArrayBuffer);
+  return new Blob(parts, { type: "application/zip" });
 }
 
 function triggerDownload(blob: Blob, filename: string): void {
