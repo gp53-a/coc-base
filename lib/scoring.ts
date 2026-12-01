@@ -306,3 +306,30 @@ export function scoreBase(
     clamp(score) * 100 - missingPenalty
   );
 }
+
+
+// Counts expected Home Village buildings from the Town Hall dataset.
+// This is reused after manual edits so the displayed score reflects missing buildings.
+export function getBuildingCompleteness(base: Base): {
+  expected: number;
+  placed: number;
+  missing: number;
+} {
+  const expected = dataset.buildings.reduce(
+    (total, building) => total + (building.count[base.th] ?? 0),
+    0
+  );
+  const placed = base.buildings.length;
+
+  return {
+    expected,
+    placed,
+    missing: Math.max(0, expected - placed),
+  };
+}
+
+// Re-score an edited layout while retaining the same strategy weights and missing-building penalty.
+export function scoreEditedBase(base: Base): number {
+  const completeness = getBuildingCompleteness(base);
+  return scoreBase(base, completeness.missing, completeness.expected);
+}

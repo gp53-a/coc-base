@@ -1,38 +1,112 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import rawBuildingData from "@/data/buildings.json";
+import { moveBuilding, placeBuilding, removeBuilding } from "@/lib/grid";
+import { getBuildingCompleteness, scoreEditedBase } from "@/lib/scoring";
 import BaseCanvas from "@/components/BaseCanvas";
 import { generateBases } from "@/lib/generator";
 import { TOWN_HALL_LEVELS } from "@/types";
-import type { BaseType, GeneratedBase, TownHallLevel } from "@/types";
+import type { Base, BaseType, BuildingCategory, BuildingDef, BuildingsDataset, GeneratedBase, TownHallLevel } from "@/types";
 
-const strategies: { id: BaseType; title: string; short: string; description: string; accent: string; icon: string }[] = [
-  { id: "loot", title: "Loot Protection", short: "LOOT", description: "Keep storages protected and make resource raids harder.", accent: "emerald", icon: "◈" },
-  { id: "war", title: "CWL & War", short: "WAR", description: "Prioritize Town Hall safety and defensive coverage.", accent: "rose", icon: "⚔" },
-  { id: "balanced", title: "Balanced All-in-One", short: "BALANCED", description: "A practical mix of resource security and defensive depth.", accent: "sky", icon: "✦" },
+const buildingDataset = rawBuildingData as unknown as BuildingsDataset;
+
+const strategies: {
+  id: BaseType;
+  title: string;
+  short: string;
+  description: string;
+  accent: string;
+  icon: string;
+}[] = [
+  { id: "loot", title: "Loot Protection", short: "LOOT", description: "Keep storages protected and make resource raids harder.", accent: "loot", icon: "◈" },
+  { id: "war", title: "CWL & War", short: "WAR", description: "Prioritize Town Hall safety and defensive coverage.", accent: "war", icon: "⚔" },
+  { id: "balanced", title: "Balanced All-in-One", short: "BALANCED", description: "A practical mix of resource security and defensive depth.", accent: "balanced", icon: "✦" },
 ];
 
-const legend = [
-  ["Defense", "#ef6262"], ["Storage", "#e7b84e"], ["Resource", "#55b985"],
-  ["Army", "#6ca8e8"], ["Trap", "#e88c4e"], ["Wall", "#8794a8"], ["Other", "#a78bfa"],
+const categories: { id: BuildingCategory; label: string; color: string }[] = [
+  { id: "defense", label: "Defenses", color: "#dc7069" },
+  { id: "storage", label: "Storages", color: "#e4b85c" },
+  { id: "resource", label: "Resources", color: "#71b584" },
+  { id: "army", label: "Army", color: "#8b9aaf" },
+  { id: "trap", label: "Traps", color: "#d99a5c" },
+  { id: "wall", label: "Walls", color: "#a7a99d" },
+  { id: "other", label: "Other", color: "#b18ac0" },
 ];
 
 export default function Home() {
   const [townHall, setTownHall] = useState<TownHallLevel>("TH13");
   const [results, setResults] = useState<GeneratedBase[]>([]);
+  const [originalResults, setOriginalResults] = useState<GeneratedBase[]>([]);
+  const [undoStack, setUndoStack] = useState<GeneratedBase[][]>([]);
   const [activeType, setActiveType] = useState<BaseType>("loot");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [selectedBuildingId, setSelectedBuildingId] = useState<string | null>(null);
+  const [visibleCategories, setVisibleCategories] = useState<BuildingCategory[]>(categories.map((item) => item.id));
+  const [showLabels, setShowLabels] = useState(true);
+  const [showGrid, setShowGrid] = useState(true);
+  const [zoom, setZoom] = useState(100);
+  const [searchTerm, setSearchTerm] = useState("");
+  const [catalogSearch, setCatalogSearch] = useState("");
+  const [buildingToPlaceId, setBuildingToPlaceId] = useState<string | null>(null);
+  const [editX, setEditX] = useState("");
+  const [editY, setEditY] = useState("");
+  const [editError, setEditError] = useState("");
 
   const activeBase = useMemo(() => results.find((base) => base.type === activeType), [results, activeType]);
   const activeStrategy = strategies.find((strategy) => strategy.id === activeType)!;
+  const activeBuilding = activeBase?.buildings.find((building) => building.id === selectedBuildingId) ?? null;
+  const buildingToPlace = buildingDataset.buildings.find((building) => building.id === buildingToPlaceId) ?? null;
+
+  useEffect(() => {
+    setEditX(activeBuilding ? String(activeBuilding.x) : "");
+    setEditY(activeBuilding ? String(activeBuilding.y) : "");
+    setEditError("");
+  }, [activeBuilding?.id, activeBuilding?.x, activeBuilding?.y]);
+
+  const activeCompleteness = useMemo(() => activeBase ? getBuildingCompleteness(activeBase) : null, [activeBase]);
+
+  const buildingCounts = useMemo(() => {
+    const counts = Object.fromEntries(categories.map((item) => [item.id, 0])) as Record<BuildingCategory, number>;
+    for (const building of activeBase?.buildings ?? []) counts[building.category] += 1;
+    return counts;
+  }, [activeBase]);
+
+  const availableBuildingDefs = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const placed of activeBase?.buildings ?? []) {
+      counts.set(placed.buildingId, (counts.get(placed.buildingId) ?? 0) + 1);
+    }
+    const query = catalogSearch.trim().toLowerCase();
+    const level = activeBase?.th ?? townHall;
+    return buildingDataset.buildings.filter((definition) => {
+      const maximum = definition.count[level] ?? 0;
+      const remaining = maximum - (counts.get(definition.id) ?? 0);
+      const hasKnownFootprint = definition.width !== null && definition.height !== null;
+      const matchesSearch = !query || definition.name.toLowerCase().includes(query) || definition.category.toLowerCase().includes(query);
+      return maximum > 0 && remaining > 0 && hasKnownFootprint && matchesSearch;
+    });
+  }, [activeBase, catalogSearch, townHall]);
+
+  const filteredBuildings = useMemo(() => {
+    const query = searchTerm.trim().toLowerCase();
+    return (activeBase?.buildings ?? []).filter((building) =>
+      !query || building.name.toLowerCase().includes(query) || building.category.toLowerCase().includes(query)
+    );
+  }, [activeBase, searchTerm]);
 
   async function handleGenerate() {
     setLoading(true);
     setError("");
+    setSelectedBuildingId(null);
+    setSearchTerm("");
     try {
       const generated = await generateBases(townHall);
       setResults(generated);
+      setOriginalResults(generated);
+      setUndoStack([]);
+      setBuildingToPlaceId(null);
       setActiveType("loot");
     } catch (err) {
       console.error(err);
@@ -42,15 +116,114 @@ export default function Home() {
     }
   }
 
+  function handleExportJson() {
+    if (!activeBase) return;
+    const blob = new Blob([JSON.stringify(activeBase, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = `clash-lab-${activeBase.th.toLowerCase()}-${activeBase.type}.json`;
+    anchor.click();
+    URL.revokeObjectURL(url);
+  }
+
+  function applyBaseEdit(nextBase: Base) {
+    const completeness = getBuildingCompleteness(nextBase);
+    const updated: GeneratedBase = {
+      ...nextBase,
+      score: scoreEditedBase(nextBase),
+      warnings: completeness.missing > 0
+        ? [`${completeness.missing} building(s) are not currently placed in this layout.`]
+        : [],
+    };
+
+    setUndoStack((current) => [...current.slice(-24), results]);
+    setResults((current) => current.map((base) => base.type === activeType ? updated : base));
+    setEditError("");
+    return updated;
+  }
+
+  function handleMoveSelected() {
+    if (!activeBase || !activeBuilding) return;
+    if (editX.trim() === "" || editY.trim() === "") {
+      setEditError("Enter both X and Y grid coordinates.");
+      return;
+    }
+    try {
+      const updated = moveBuilding(activeBase, activeBuilding.id, Number(editX), Number(editY));
+      applyBaseEdit(updated);
+    } catch (err) {
+      setEditError(err instanceof Error ? err.message : "Could not move this building.");
+    }
+  }
+
+  function handleRemoveSelected() {
+    if (!activeBase || !activeBuilding) return;
+    if (activeBuilding.buildingId === "town_hall") {
+      setEditError("The Town Hall must remain in the layout.");
+      return;
+    }
+    const updated = removeBuilding(activeBase, activeBuilding.id);
+    applyBaseEdit(updated);
+    setSelectedBuildingId(null);
+  }
+
+  function handlePlaceAt(x: number, y: number) {
+    if (!activeBase || !buildingToPlace) return;
+    try {
+      const updated = placeBuilding(activeBase, buildingToPlace, x, y);
+      const committed = applyBaseEdit(updated);
+      setSelectedBuildingId(committed.buildings[committed.buildings.length - 1]?.id ?? null);
+      setBuildingToPlaceId(null);
+    } catch (err) {
+      setEditError(err instanceof Error ? err.message : "Could not place this building.");
+    }
+  }
+
+  function handleUndo() {
+    if (undoStack.length === 0) return;
+    setResults(undoStack[undoStack.length - 1]);
+    setUndoStack((current) => current.slice(0, -1));
+    setSelectedBuildingId(null);
+    setBuildingToPlaceId(null);
+    setEditError("");
+  }
+
+  function handleResetActive() {
+    const original = originalResults.find((base) => base.type === activeType);
+    if (!original) return;
+    setUndoStack((current) => [...current.slice(-24), results]);
+    setResults((current) => current.map((base) => base.type === activeType ? original : base));
+    setSelectedBuildingId(null);
+    setBuildingToPlaceId(null);
+    setEditError("");
+  }
+
+  function toggleCategory(category: BuildingCategory) {
+    setVisibleCategories((current) =>
+      current.includes(category)
+        ? current.filter((item) => item !== category)
+        : [...current, category]
+    );
+  }
+
+  function selectStrategy(strategy: BaseType) {
+    setActiveType(strategy);
+    setSelectedBuildingId(null);
+    setBuildingToPlaceId(null);
+    setSearchTerm("");
+    setEditError("");
+  }
+
   return (
     <main className="app-shell min-h-screen text-white">
-      <div className="mx-auto max-w-[1440px] px-4 pb-12 pt-5 sm:px-7 lg:px-10">
+      <div className="mx-auto max-w-[1500px] px-4 pb-12 pt-5 sm:px-7 lg:px-10">
         <header className="flex flex-wrap items-center justify-between gap-4 border-b border-white/10 pb-5">
           <div className="flex items-center gap-3">
             <div className="brand-mark">C</div>
             <div>
               <p className="text-sm font-bold tracking-wide text-white">CLASH LAB</p>
-              <p className="text-[11px] uppercase tracking-[.22em] text-slate-500">Home Village Base Designer</p>
+              <p className="text-[11px] uppercase tracking-[.22em] text-stone-500">Home Village Base Designer</p>
             </div>
           </div>
           <div className="flex items-center gap-2 rounded-full border border-emerald-400/20 bg-emerald-400/5 px-3 py-1.5 text-xs font-medium text-emerald-300">
@@ -61,26 +234,26 @@ export default function Home() {
 
         <section className="flex flex-col justify-between gap-6 py-8 md:flex-row md:items-end">
           <div>
-            <p className="mb-3 text-xs font-bold uppercase tracking-[.25em] text-sky-400">Base engineering studio</p>
+            <p className="mb-3 text-xs font-bold uppercase tracking-[.25em] text-amber-400">Base engineering studio</p>
             <h1 className="max-w-3xl text-3xl font-bold tracking-tight sm:text-4xl lg:text-5xl">Build a base that fits<br className="hidden sm:block" /> your battle plan.</h1>
-            <p className="mt-3 max-w-xl text-sm leading-6 text-slate-400">Generate three distinct layouts, compare their scores, and inspect each design on a full-size village grid.</p>
+            <p className="mt-3 max-w-xl text-sm leading-6 text-stone-400">Generate three distinct layouts, inspect individual buildings, and export the design you want to keep.</p>
           </div>
           <div className="flex flex-wrap items-end gap-3">
             <label className="block">
-              <span className="mb-2 block text-[11px] font-bold uppercase tracking-[.18em] text-slate-500">Town Hall level</span>
+              <span className="mb-2 block text-[11px] font-bold uppercase tracking-[.18em] text-stone-500">Town Hall level</span>
               <select value={townHall} disabled={loading} onChange={(event) => setTownHall(event.target.value as TownHallLevel)} className="control-select">
                 {TOWN_HALL_LEVELS.map((level) => <option key={level} value={level}>{level}</option>)}
               </select>
             </label>
             <button onClick={handleGenerate} disabled={loading} className="generate-button">
               <span>{loading ? "◌" : "✦"}</span>
-              {loading ? "Generating layouts…" : results.length ? "Regenerate bases" : "Generate 3 bases"}
+              {loading ? "Generating layouts…" : results.length ? "Regenerate 3 bases" : "Generate 3 bases"}
             </button>
           </div>
         </section>
 
         {loading && (
-          <div className="mb-5 rounded-xl border border-sky-400/20 bg-sky-400/5 px-4 py-3 text-sm text-sky-200">
+          <div className="mb-5 rounded-xl border border-amber-400/20 bg-amber-400/5 px-4 py-3 text-sm text-amber-100">
             <span className="mr-2 inline-block animate-pulse">●</span>
             Creating and scoring 200 candidates for each strategy. This can take a moment.
           </div>
@@ -94,20 +267,21 @@ export default function Home() {
                 <p className="section-kicker">Strategy selection</p>
                 <h2 className="mt-1 text-lg font-semibold text-white">Choose your layout</h2>
               </div>
-              {results.length > 0 && <span className="rounded-full border border-white/10 px-3 py-1 text-[11px] text-slate-400">3 layouts ready</span>}
+              {results.length > 0 && <span className="rounded-full border border-white/10 px-3 py-1 text-[11px] text-stone-400">3 layouts ready</span>}
             </div>
+
             <div className="grid gap-2 sm:grid-cols-3">
               {strategies.map((strategy, index) => {
                 const result = results.find((base) => base.type === strategy.id);
                 const selected = activeType === strategy.id;
                 return (
-                  <button key={strategy.id} onClick={() => setActiveType(strategy.id)} className={`strategy-tab ${selected ? "strategy-tab-active" : ""}`} aria-pressed={selected}>
+                  <button key={strategy.id} onClick={() => selectStrategy(strategy.id)} className={`strategy-tab strategy-${strategy.accent}-tab ${selected ? "strategy-tab-active" : ""}`} aria-pressed={selected}>
                     <div className="flex items-center justify-between">
                       <span className={`strategy-icon strategy-${strategy.accent}`}>{strategy.icon}</span>
-                      <span className="text-[10px] font-semibold tracking-widest text-slate-500">0{index + 1}</span>
+                      <span className="text-[10px] font-semibold tracking-widest text-stone-500">0{index + 1}</span>
                     </div>
                     <span className="mt-3 block text-sm font-semibold text-white">{strategy.title}</span>
-                    <span className="mt-1 block text-xs text-slate-500">{result ? `Score · ${result.score}/100` : strategy.short + " STRATEGY"}</span>
+                    <span className="mt-1 block text-xs text-stone-500">{result ? `Score · ${result.score}/100` : strategy.short + " STRATEGY"}</span>
                   </button>
                 );
               })}
@@ -117,21 +291,63 @@ export default function Home() {
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 px-4 py-3 sm:px-5">
                 <div>
                   <p className="text-sm font-semibold text-white">{activeBase ? activeStrategy.title : "Village preview"}</p>
-                  <p className="mt-0.5 text-xs text-slate-500">{activeBase ? `${activeBase.th} · ${activeBase.buildings.length} placed buildings` : `Select ${townHall} and generate your first layouts`}</p>
+                  <p className="mt-0.5 text-xs text-stone-500">{activeBase ? `${activeBase.th} · ${activeBase.buildings.length} placed buildings` : `Select ${townHall} and generate your first layouts`}</p>
                 </div>
-                <span className="rounded-md border border-white/10 bg-white/[.03] px-2.5 py-1 text-[10px] font-bold tracking-widest text-slate-400">44 × 44 GRID</span>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button className="tool-button" onClick={() => setZoom((value) => Math.max(70, value - 10))} disabled={!activeBase || zoom <= 70} aria-label="Zoom out">−</button>
+                  <span className="min-w-12 text-center text-[11px] tabular-nums text-stone-400">{zoom}%</span>
+                  <button className="tool-button" onClick={() => setZoom((value) => Math.min(140, value + 10))} disabled={!activeBase || zoom >= 140} aria-label="Zoom in">+</button>
+                  <button className="tool-button" onClick={handleUndo} disabled={!activeBase || undoStack.length === 0}>Undo</button>
+                  <button className="tool-button" onClick={handleResetActive} disabled={!activeBase}>Reset</button>
+                  <button className={`tool-button tool-toggle ${showGrid ? "is-on" : ""}`} onClick={() => setShowGrid((value) => !value)} disabled={!activeBase}>Grid</button>
+                  <button className={`tool-button tool-toggle ${showLabels ? "is-on" : ""}`} onClick={() => setShowLabels((value) => !value)} disabled={!activeBase}>Names</button>
+                  <button className="tool-button tool-export" onClick={handleExportJson} disabled={!activeBase}>Export JSON</button>
+                </div>
               </div>
+
               <div className="canvas-stage">
-                {activeBase ? <BaseCanvas base={activeBase} /> : (
+                {buildingToPlace && <div className="placement-banner">Placing <strong>{buildingToPlace.name}</strong> · Click an empty grid tile. <button onClick={() => setBuildingToPlaceId(null)}>Cancel</button></div>}
+                {activeBase ? (
+                  <div className="canvas-scroll">
+                    <BaseCanvas
+                      base={activeBase}
+                      selectedBuildingId={selectedBuildingId}
+                      onSelectBuilding={setSelectedBuildingId}
+                      visibleCategories={visibleCategories}
+                      showLabels={showLabels}
+                      showGrid={showGrid}
+                      zoom={zoom}
+                      placingBuilding={Boolean(buildingToPlace)}
+                      onGridClick={handlePlaceAt}
+                    />
+                  </div>
+                ) : (
                   <div className="empty-preview">
                     <div className="empty-grid">⌗</div>
-                    <p className="mt-4 text-sm font-semibold text-slate-300">Your village starts here</p>
-                    <p className="mt-1 max-w-xs text-center text-xs leading-5 text-slate-500">Generate three strategies to preview your base layouts on the grid.</p>
+                    <p className="mt-4 text-sm font-semibold text-stone-300">Your village starts here</p>
+                    <p className="mt-1 max-w-xs text-center text-xs leading-5 text-stone-500">Generate three strategies to preview your base layouts on the grid.</p>
                   </div>
                 )}
               </div>
-              <div className="flex flex-wrap gap-x-4 gap-y-2 border-t border-white/10 px-4 py-3 sm:px-5">
-                {legend.map(([name, color]) => <span key={name} className="inline-flex items-center gap-1.5 text-[10px] text-slate-400"><i className="h-2 w-2 rounded-sm" style={{ backgroundColor: color }} />{name}</span>)}
+
+              <div className="flex flex-wrap gap-2 border-t border-white/10 px-4 py-3 sm:px-5">
+                {categories.map((category) => {
+                  const enabled = visibleCategories.includes(category.id);
+                  return (
+                    <button
+                      key={category.id}
+                      type="button"
+                      onClick={() => toggleCategory(category.id)}
+                      disabled={!activeBase}
+                      aria-pressed={enabled}
+                      className={`legend-filter ${enabled ? "legend-filter-on" : ""}`}
+                    >
+                      <i style={{ backgroundColor: category.color }} />
+                      {category.label}
+                      <span>{buildingCounts[category.id]}</span>
+                    </button>
+                  );
+                })}
               </div>
             </div>
           </div>
@@ -143,24 +359,126 @@ export default function Home() {
                 <>
                   <div className="mt-4 flex items-end justify-between">
                     <div>
-                      <p className="text-sm font-medium text-slate-300">Strategy score</p>
-                      <p className="mt-1 text-xs text-slate-500">Heuristic layout rating</p>
+                      <p className="text-sm font-medium text-stone-300">Strategy score</p>
+                      <p className="mt-1 text-xs text-stone-500">Heuristic layout rating</p>
                     </div>
-                    <div className="text-right"><span className="text-4xl font-bold tracking-tight text-white">{activeBase.score}</span><span className="text-sm text-slate-500"> /100</span></div>
+                    <div className="text-right"><span className="text-4xl font-bold tracking-tight text-white">{activeBase.score}</span><span className="text-sm text-stone-500"> /100</span></div>
                   </div>
-                  <div className="score-track mt-3"><div className="score-fill" style={{ width: `${Math.max(0, Math.min(100, activeBase.score))}%` }} /></div>
-                  <p className="mt-4 text-sm leading-6 text-slate-400">{activeStrategy.description}</p>
+                  <div className={`score-track score-track-${activeStrategy.accent} mt-3`}><div className="score-fill" style={{ width: `${Math.max(0, Math.min(100, activeBase.score))}%` }} /></div>
+                  <p className="mt-4 text-sm leading-6 text-stone-400">{activeStrategy.description}</p>
                   <div className="stat-grid mt-5">
                     <div className="stat-tile"><span>Town Hall</span><strong>{activeBase.th}</strong></div>
-                    <div className="stat-tile"><span>Buildings placed</span><strong>{activeBase.buildings.length}</strong></div>
+                    <div className="stat-tile"><span>Placed / expected</span><strong>{activeCompleteness?.placed ?? activeBase.buildings.length}/{activeCompleteness?.expected ?? "—"}</strong></div>
+                    <div className="stat-tile"><span>Missing</span><strong>{activeCompleteness?.missing ?? "—"}</strong></div>
+                    <div className="stat-tile"><span>Grid size</span><strong>{activeBase.grid} × {activeBase.grid}</strong></div>
                   </div>
                 </>
               ) : (
                 <div className="mt-5 rounded-lg border border-dashed border-white/10 p-5 text-center">
-                  <p className="text-sm font-medium text-slate-300">No layout selected yet</p>
-                  <p className="mt-1 text-xs leading-5 text-slate-500">Your strategy score and placement summary will appear here.</p>
+                  <p className="text-sm font-medium text-stone-300">No layout selected yet</p>
+                  <p className="mt-1 text-xs leading-5 text-stone-500">Your strategy score and placement summary will appear here.</p>
                 </div>
               )}
+            </div>
+
+            <div className="side-panel">
+              <div className="flex items-center justify-between gap-2">
+                <p className="section-kicker">Building inspector</p>
+                {activeBuilding && <button className="text-[10px] font-semibold text-amber-300 hover:text-amber-200" onClick={() => setSelectedBuildingId(null)}>Clear</button>}
+              </div>
+              {activeBuilding ? (
+                <div className="mt-3">
+                  <div className="flex items-start gap-3">
+                    <span className={`inspector-swatch category-${activeBuilding.category}`} />
+                    <div className="min-w-0">
+                      <p className="text-sm font-semibold text-white">{activeBuilding.name}</p>
+                      <p className="mt-1 text-[11px] capitalize text-stone-500">{activeBuilding.category.replace("-", " ")}</p>
+                    </div>
+                  </div>
+                  <div className="inspector-grid mt-4">
+                    <div><span>Grid position</span><strong>{activeBuilding.x}, {activeBuilding.y}</strong></div>
+                    <div><span>Footprint</span><strong>{activeBuilding.w} × {activeBuilding.h}</strong></div>
+                  </div>
+                  <div className="mt-4 grid grid-cols-2 gap-2">
+                    <label className="edit-field"><span>X coordinate</span><input type="number" min="0" max={(activeBase?.grid ?? 44) - (activeBuilding?.w ?? 1)} value={editX} onChange={(event) => setEditX(event.target.value)} /></label>
+                    <label className="edit-field"><span>Y coordinate</span><input type="number" min="0" max={(activeBase?.grid ?? 44) - (activeBuilding?.h ?? 1)} value={editY} onChange={(event) => setEditY(event.target.value)} /></label>
+                  </div>
+                  <div className="mt-3 flex gap-2">
+                    <button className="edit-action edit-action-primary" onClick={handleMoveSelected}>Move building</button>
+                    <button className="edit-action edit-action-danger" onClick={handleRemoveSelected}>Remove</button>
+                  </div>
+                  <p className="mt-3 text-[11px] leading-5 text-stone-500">Coordinates start at 0 from the top-left tile. Buildings cannot overlap or extend beyond the grid.</p>
+                </div>
+              ) : (
+                <p className="mt-3 text-xs leading-5 text-stone-500">Select any building on the grid or in the building list to inspect its position and footprint.</p>
+              )}
+              {editError && <p role="alert" className="mt-3 rounded-lg border border-rose-400/20 bg-rose-400/10 p-2.5 text-[11px] leading-5 text-rose-200">{editError}</p>}
+            </div>
+
+            <div className="side-panel">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="section-kicker">Add building</p>
+                <span className="text-[10px] text-stone-500">{availableBuildingDefs.length} available</span>
+              </div>
+              <input
+                value={catalogSearch}
+                onChange={(event) => setCatalogSearch(event.target.value)}
+                placeholder="Search available buildings…"
+                aria-label="Search available buildings"
+                disabled={!activeBase}
+                className="building-search mt-3"
+              />
+              <div className="building-list mt-3">
+                {!activeBase ? (
+                  <p className="p-3 text-xs text-stone-500">Generate a base to see available buildings.</p>
+                ) : availableBuildingDefs.length ? availableBuildingDefs.slice(0, 50).map((definition) => {
+                  const alreadyPlaced = activeBase.buildings.filter((building) => building.buildingId === definition.id).length;
+                  const availableCount = (definition.count[activeBase.th] ?? 0) - alreadyPlaced;
+                  return (
+                    <button
+                      key={definition.id}
+                      onClick={() => { setBuildingToPlaceId(definition.id); setSelectedBuildingId(null); setVisibleCategories((current) => current.includes(definition.category) ? current : [...current, definition.category]); setEditError(""); }}
+                      className={`building-row ${buildingToPlaceId === definition.id ? "building-row-selected" : ""}`}
+                    >
+                      <i style={{ backgroundColor: categories.find((item) => item.id === definition.category)?.color ?? "#aaa" }} />
+                      <span className="min-w-0 flex-1 truncate">{definition.name}</span>
+                      <span className="text-[10px] tabular-nums text-stone-500">×{availableCount}</span>
+                    </button>
+                  );
+                }) : <p className="p-3 text-xs text-stone-500">No more matching buildings are available to place.</p>}
+              </div>
+              <p className="mt-2 text-[10px] leading-4 text-stone-500">Choose a building, then click an empty tile on the grid. Unknown building footprints are withheld instead of guessed.</p>
+            </div>
+
+            <div className="side-panel">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="section-kicker">Building index</p>
+                <span className="text-[10px] text-stone-500">{filteredBuildings.length} shown</span>
+              </div>
+              <input
+                value={searchTerm}
+                onChange={(event) => setSearchTerm(event.target.value)}
+                placeholder="Search buildings…"
+                aria-label="Search buildings"
+                disabled={!activeBase}
+                className="building-search mt-3"
+              />
+              <div className="building-list mt-3">
+                {!activeBase ? (
+                  <p className="p-3 text-xs text-stone-500">Generate a base to browse its buildings.</p>
+                ) : filteredBuildings.length ? filteredBuildings.slice(0, 80).map((building) => (
+                  <button
+                    key={building.id}
+                    onClick={() => { setSelectedBuildingId(building.id); setBuildingToPlaceId(null); setVisibleCategories((current) => current.includes(building.category) ? current : [...current, building.category]); }}
+                    className={`building-row ${selectedBuildingId === building.id ? "building-row-selected" : ""}`}
+                  >
+                    <i style={{ backgroundColor: categories.find((item) => item.id === building.category)?.color ?? "#aaa" }} />
+                    <span className="min-w-0 flex-1 truncate">{building.name}</span>
+                    <span className="text-[10px] tabular-nums text-stone-500">{building.x},{building.y}</span>
+                  </button>
+                )) : <p className="p-3 text-xs text-stone-500">No matching buildings found.</p>}
+                {filteredBuildings.length > 80 && <p className="px-3 py-2 text-[10px] text-stone-500">Showing first 80 results. Refine your search to find a specific building.</p>}
+              </div>
             </div>
 
             <div className="side-panel">
@@ -168,13 +486,13 @@ export default function Home() {
               {activeBase?.warnings.length ? (
                 <ul className="mt-3 space-y-2">{activeBase.warnings.map((warning, index) => <li key={index} className="rounded-lg border border-amber-400/15 bg-amber-400/[.06] p-3 text-xs leading-5 text-amber-200">⚠ {warning}</li>)}</ul>
               ) : activeBase ? (
-                <p className="mt-3 text-xs leading-5 text-slate-400">No placement warnings were reported for this generated layout.</p>
+                <p className="mt-3 text-xs leading-5 text-stone-400">No placement warnings were reported for this generated layout.</p>
               ) : (
-                <p className="mt-3 text-xs leading-5 text-slate-500">Generation warnings and skipped building information will be shown here when available.</p>
+                <p className="mt-3 text-xs leading-5 text-stone-500">Generation warnings and skipped building information will be shown here when available.</p>
               )}
               <div className="mt-4 border-t border-white/10 pt-4">
-                <p className="text-xs font-semibold text-slate-300">How scoring works</p>
-                <p className="mt-2 text-xs leading-5 text-slate-500">Scores compare layout heuristics such as storage coverage, Town Hall depth, defensive spacing, and edge safety. They are not predictions of battle outcomes.</p>
+                <p className="text-xs font-semibold text-stone-300">How scoring works</p>
+                <p className="mt-2 text-xs leading-5 text-stone-500">Scores compare layout heuristics such as storage coverage, Town Hall depth, defensive spacing, and edge safety. They are not predictions of battle outcomes.</p>
               </div>
             </div>
 
@@ -183,19 +501,21 @@ export default function Home() {
               <div className="mt-3 space-y-3">
                 {strategies.map((strategy) => {
                   const result = results.find((base) => base.type === strategy.id);
-                  return <button key={strategy.id} onClick={() => setActiveType(strategy.id)} className="flex w-full items-center justify-between gap-3 rounded-lg py-1 text-left hover:bg-white/[.03]">
-                    <span className="flex items-center gap-2.5"><span className={`strategy-icon strategy-${strategy.accent} !h-8 !w-8`}>{strategy.icon}</span><span><span className="block text-xs font-semibold text-slate-200">{strategy.title}</span><span className="mt-0.5 block text-[10px] text-slate-500">{result ? "Generated" : "Waiting to generate"}</span></span></span>
-                    <span className="text-sm font-semibold tabular-nums text-slate-300">{result ? result.score : "—"}<span className="ml-1 text-[10px] font-normal text-slate-500">{result ? "/100" : ""}</span></span>
-                  </button>;
+                  return (
+                    <button key={strategy.id} onClick={() => selectStrategy(strategy.id)} className="flex w-full items-center justify-between gap-3 rounded-lg py-1 text-left hover:bg-white/[.03]">
+                      <span className="flex items-center gap-2.5"><span className={`strategy-icon strategy-${strategy.accent} !h-8 !w-8`}>{strategy.icon}</span><span><span className="block text-xs font-semibold text-stone-200">{strategy.title}</span><span className="mt-0.5 block text-[10px] text-stone-500">{result ? "Generated" : "Waiting to generate"}</span></span></span>
+                      <span className="text-sm font-semibold tabular-nums text-stone-300">{result ? result.score : "—"}<span className="ml-1 text-[10px] font-normal text-stone-500">{result ? "/100" : ""}</span></span>
+                    </button>
+                  );
                 })}
               </div>
             </div>
           </aside>
         </section>
 
-        <footer className="mt-10 flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-5 text-[11px] text-slate-600">
+        <footer className="mt-10 flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-5 text-[11px] text-stone-600">
           <span>CLASH LAB · HOME VILLAGE BASE DESIGNER</span>
-          <span>TH7–TH19 · Strategy-based layout generation</span>
+          <span>TH7–TH19 · 3 strategy layouts per generation</span>
         </footer>
       </div>
     </main>
