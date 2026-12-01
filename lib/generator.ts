@@ -735,6 +735,9 @@ function buildCandidate(
         item.definition.category !== "wall" &&
         item.definition.category !== "trap"
     )
+  ).sort((a, b) =>
+    (b.definition.width! * b.definition.height!) -
+    (a.definition.width! * a.definition.height!)
   );
 
   let unplacedCount = data.skippedDimensions.reduce(
@@ -758,17 +761,18 @@ function buildCandidate(
     }
   }
 
-  // Phase 3: Place traps along different approach sectors around priority targets.
-  const trapSectorCounts = Array.from({ length: 8 }, () => 0);
-  for (const instance of traps) {
-    if (!tryPlaceTrap(base, occupied, instance, trapSectorCounts)) {
+  // Phase 3: Place larger resource, army and utility buildings before 1x1 traps
+  // so small placements do not fragment the remaining grid.
+  for (const instance of remaining) {
+    if (!tryPlace(base, occupied, instance)) {
       unplacedCount++;
     }
   }
 
-  // Phase 4: Fill remaining space with resources, army buildings and other structures.
-  for (const instance of remaining) {
-    if (!tryPlace(base, occupied, instance)) {
+  // Phase 4: Place traps along different approach sectors around priority targets.
+  const trapSectorCounts = Array.from({ length: 8 }, () => 0);
+  for (const instance of traps) {
+    if (!tryPlaceTrap(base, occupied, instance, trapSectorCounts)) {
       unplacedCount++;
     }
   }
