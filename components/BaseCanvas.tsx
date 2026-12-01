@@ -8,20 +8,34 @@ const TILE_SIZE = 15;
 const CANVAS_SIZE = GRID_SIZE * TILE_SIZE;
 
 const CATEGORY_COLORS: Record<BuildingCategory, string> = {
-  defense: "#d85d68",
-  trap: "#d98245",
-  wall: "#66758b",
-  storage: "#d6a943",
-  resource: "#4b9c78",
-  army: "#5489c4",
-  other: "#8b78bd",
+  defense: "#dc7069",
+  trap: "#d99a5c",
+  wall: "#a7a99d",
+  storage: "#e4b85c",
+  resource: "#71b584",
+  army: "#8b9aaf",
+  other: "#b18ac0",
 };
 
 interface BaseCanvasProps {
   base: Base;
+  selectedBuildingId: string | null;
+  onSelectBuilding: (buildingId: string | null) => void;
+  visibleCategories: BuildingCategory[];
+  showLabels: boolean;
+  showGrid: boolean;
+  zoom: number;
 }
 
-export default function BaseCanvas({ base }: BaseCanvasProps) {
+export default function BaseCanvas({
+  base,
+  selectedBuildingId,
+  onSelectBuilding,
+  visibleCategories,
+  showLabels,
+  showGrid,
+  zoom,
+}: BaseCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
@@ -35,41 +49,61 @@ export default function BaseCanvas({ base }: BaseCanvasProps) {
     canvas.height = CANVAS_SIZE * dpr;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-    ctx.fillStyle = "#172333";
+    ctx.fillStyle = "#292a22";
     ctx.fillRect(0, 0, CANVAS_SIZE, CANVAS_SIZE);
 
-    ctx.strokeStyle = "rgba(148, 163, 184, 0.19)";
-    ctx.lineWidth = 0.65;
-    for (let i = 0; i <= GRID_SIZE; i++) {
-      const position = i === GRID_SIZE ? CANVAS_SIZE - 0.5 : i * TILE_SIZE + 0.5;
-      ctx.beginPath();
-      ctx.moveTo(position, 0);
-      ctx.lineTo(position, CANVAS_SIZE);
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.moveTo(0, position);
-      ctx.lineTo(CANVAS_SIZE, position);
-      ctx.stroke();
+    if (showGrid) {
+      ctx.strokeStyle = "rgba(220, 210, 185, 0.16)";
+      ctx.lineWidth = 0.65;
+      for (let i = 0; i <= GRID_SIZE; i++) {
+        const position = i === GRID_SIZE ? CANVAS_SIZE - 0.5 : i * TILE_SIZE + 0.5;
+        ctx.beginPath();
+        ctx.moveTo(position, 0);
+        ctx.lineTo(position, CANVAS_SIZE);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(0, position);
+        ctx.lineTo(CANVAS_SIZE, position);
+        ctx.stroke();
+      }
     }
 
     for (const building of base.buildings) {
+      if (!visibleCategories.includes(building.category)) continue;
+
       const x = building.x * TILE_SIZE;
       const y = building.y * TILE_SIZE;
       const width = building.w * TILE_SIZE;
       const height = building.h * TILE_SIZE;
-      if (building.w <= 0 || building.h <= 0 || building.x < 0 || building.y < 0 ||
-        building.x + building.w > GRID_SIZE || building.y + building.h > GRID_SIZE) continue;
+
+      if (
+        building.w <= 0 || building.h <= 0 ||
+        building.x < 0 || building.y < 0 ||
+        building.x + building.w > GRID_SIZE ||
+        building.y + building.h > GRID_SIZE
+      ) continue;
 
       ctx.fillStyle = CATEGORY_COLORS[building.category];
-      ctx.globalAlpha = building.category === "wall" ? 0.88 : 0.94;
+      ctx.globalAlpha = building.category === "wall" ? 0.9 : 0.96;
       ctx.fillRect(x + 0.6, y + 0.6, Math.max(0, width - 1.2), Math.max(0, height - 1.2));
       ctx.globalAlpha = 1;
-      ctx.strokeStyle = "rgba(235, 244, 255, 0.58)";
+      ctx.strokeStyle = "rgba(35, 30, 22, 0.8)";
       ctx.lineWidth = 0.85;
       ctx.strokeRect(x + 0.7, y + 0.7, width - 1.4, height - 1.4);
 
-      if (building.w >= 3 && building.h >= 3) {
-        ctx.fillStyle = "rgba(255,255,255,.92)";
+      const selected = building.id === selectedBuildingId;
+      if (selected) {
+        ctx.save();
+        ctx.shadowColor = "#fff0ad";
+        ctx.shadowBlur = 12;
+        ctx.strokeStyle = "#fff0ad";
+        ctx.lineWidth = 3;
+        ctx.strokeRect(x + 1.5, y + 1.5, width - 3, height - 3);
+        ctx.restore();
+      }
+
+      if ((showLabels && building.w >= 3 && building.h >= 3) || selected) {
+        ctx.fillStyle = "#171811";
         ctx.font = "bold 8px Arial";
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
@@ -78,17 +112,64 @@ export default function BaseCanvas({ base }: BaseCanvasProps) {
       }
     }
 
-    ctx.strokeStyle = "rgba(186, 211, 232, .65)";
+    ctx.strokeStyle = "rgba(227, 211, 171, .8)";
     ctx.lineWidth = 1.5;
     ctx.strokeRect(1, 1, CANVAS_SIZE - 2, CANVAS_SIZE - 2);
-  }, [base]);
+  }, [base, selectedBuildingId, visibleCategories, showLabels, showGrid]);
+
+  function getBuildingAtPointer(event: React.MouseEvent<HTMLCanvasElement>) {
+    const canvas = canvasRef.current;
+    if (!canvas) return null;
+    const rect = canvas.getBoundingClientRect();
+    const tileX = Math.floor(((event.clientX - rect.left) / rect.width) * GRID_SIZE);
+    const tileY = Math.floor(((event.clientY - rect.top) / rect.height) * GRID_SIZE);
+
+    return [...base.buildings].reverse().find((building) =>
+      visibleCategories.includes(building.category) &&
+      tileX >= building.x && tileX < building.x + building.w &&
+      tileY >= building.y && tileY < building.y + building.h
+    ) ?? null;
+  }
+
+  function handleDownloadPng() {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const anchor = document.createElement("a");
+    anchor.href = canvas.toDataURL("image/png");
+    anchor.download = `clash-lab-${base.th.toLowerCase()}-${base.type}.png`;
+    anchor.click();
+  }
 
   return (
-    <canvas
-      ref={canvasRef}
-      className="block h-auto w-full max-w-[680px] rounded-lg"
-      role="img"
-      aria-label={`Clash of Clans ${base.th} ${base.type} base layout`}
-    />
+    <div className="base-canvas-frame" style={{ width: `${zoom}%` }}>
+      <button type="button" className="canvas-download" onClick={handleDownloadPng} title="Download the visible base as a PNG">
+        ↓ PNG
+      </button>
+      <canvas
+        ref={canvasRef}
+        className="base-canvas"
+        style={{ width: "100%" }}
+        role="img"
+        aria-label={`Clash of Clans ${base.th} ${base.type} base layout. Select a building to inspect it.`}
+        onClick={(event) => onSelectBuilding(getBuildingAtPointer(event)?.id ?? null)}
+        onMouseMove={(event) => {
+          const building = getBuildingAtPointer(event);
+          const canvas = canvasRef.current;
+          if (canvas) {
+            canvas.style.cursor = building ? "pointer" : "crosshair";
+            canvas.title = building
+              ? `${building.name} · ${building.w} × ${building.h} · grid ${building.x}, ${building.y}`
+              : "Click a building to inspect it";
+          }
+        }}
+        onMouseLeave={() => {
+          const canvas = canvasRef.current;
+          if (canvas) {
+            canvas.style.cursor = "crosshair";
+            canvas.title = "Click a building to inspect it";
+          }
+        }}
+      />
+    </div>
   );
 }
