@@ -11,6 +11,7 @@ import type {
 } from "../types";
 
 import { scoreBase } from "./scoring";
+import { validateGeneratedBases } from "./validation";
 
 const GRID_SIZE = 44;
 const CANDIDATES_PER_STRATEGY = 200;
@@ -672,6 +673,13 @@ export async function generateBases(
     }
 
     results.push(bestBase);
+  }
+
+  const validationIssues = validateGeneratedBases(results, th);
+  if (validationIssues.length > 0) {
+    throw new Error(
+      `Generated layouts failed validation: ${validationIssues.slice(0, 8).join(" ")}`
+    );
   }
 
   return results;
