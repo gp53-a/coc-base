@@ -1,0 +1,129 @@
+import type {
+  Base,
+  BuildingDef,
+  PlacedBuilding,
+} from "../types";
+
+// Check whether a building can be placed
+// at the requested grid coordinates.
+export function canPlace(
+  base: Base,
+  building: BuildingDef,
+  x: number,
+  y: number
+): boolean {
+
+  const w = building.width;
+  const h = building.height;
+
+  // Reject unknown or invalid dimensions.
+  if (
+    w === null ||
+    h === null ||
+    !Number.isInteger(w) ||
+    !Number.isInteger(h) ||
+    w <= 0 ||
+    h <= 0
+  ) {
+    return false;
+  }
+
+  // Coordinates must be valid integers.
+  if (
+    !Number.isInteger(x) ||
+    !Number.isInteger(y) ||
+    x < 0 ||
+    y < 0
+  ) {
+    return false;
+  }
+
+  // Building must remain inside the grid.
+  if (
+    x + w > base.grid ||
+    y + h > base.grid
+  ) {
+    return false;
+  }
+
+  // Check collision with existing buildings.
+  for (const placed of base.buildings) {
+
+    const overlaps =
+      x < placed.x + placed.w &&
+      x + w > placed.x &&
+      y < placed.y + placed.h &&
+      y + h > placed.y;
+
+    if (overlaps) {
+      return false;
+    }
+  }
+
+  return true;
+}
+
+// Place a building on the base.
+export function placeBuilding(
+  base: Base,
+  building: BuildingDef,
+  x: number,
+  y: number
+): Base {
+
+  // Check building availability at this TH.
+  const availableCount = building.count[base.th];
+
+  const existingCount = base.buildings.filter(
+    (placed) => placed.buildingId === building.id
+  ).length;
+
+  if (
+    existingCount >= availableCount
+  ) {
+    throw new Error(
+      `Maximum available count reached for ${building.name}`
+    );
+  }
+
+  // Validate the requested position.
+  if (!canPlace(base, building, x, y)) {
+    throw new Error(
+      `Cannot place ${building.name} at (${x}, ${y})`
+    );
+  }
+
+  const newBuilding: PlacedBuilding = {
+    id: crypto.randomUUID(),
+    buildingId: building.id,
+    name: building.name,
+    category: building.category,
+    x,
+    y,
+    w: building.width!,
+    h: building.height!,
+  };
+
+  // Return a new base without mutating the original.
+  return {
+    ...base,
+    buildings: [
+      ...base.buildings,
+      newBuilding,
+    ],
+  };
+}
+
+// Remove a placed building using its unique ID.
+export function removeBuilding(
+  base: Base,
+  placedBuildingId: string
+): Base {
+
+  return {
+    ...base,
+    buildings: base.buildings.filter(
+      (building) => building.id !== placedBuildingId
+    ),
+  };
+}

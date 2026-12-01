@@ -1,0 +1,1802 @@
+{
+"metadata": {
+"game": "Clash of Clans",
+"village": "Home Village",
+"town_hall_range": [
+"TH7",
+"TH8",
+"TH9",
+"TH10",
+"TH11",
+"TH12",
+"TH13",
+"TH14",
+"TH15",
+"TH16",
+"TH17",
+"TH18",
+"TH19"
+],
+"dataset_version": "1.0",
+"reference_update": "The Clash of Titans Update (Town Hall 19, November 16, 2026)",
+"merge_accounting_convention": "Counts reflect the maximum fully merged configuration at each Town Hall level. Consumed component buildings are subtracted when their merged replacements are built; pre-merge counts are documented in specialNotes."
+},
+"buildings": [
+{
+"id": "town_hall",
+"name": "Town Hall",
+"category": "other",
+"width": 4,
+"height": 4,
+"range": null,
+"targets": "none",
+"count": {
+"TH7": 1,
+"TH8": 1,
+"TH9": 1,
+"TH10": 1,
+"TH11": 1,
+"TH12": 1,
+"TH13": 1,
+"TH14": 1,
+"TH15": 1,
+"TH16": 1,
+"TH17": 1,
+"TH18": 1,
+"TH19": 1
+},
+"specialNotes": [
+"Non-defensive at TH7–TH11 (range: null, targets: none).",
+"TH12 (Giga Tesla) and TH13–TH16 (Giga Inferno): weaponized defense with 10-tile range targeting both ground and air once activated; triggers a death bomb upon destruction (slowing at TH13, poison + slow at TH14–TH16).",
+"TH17 (Inferno Artillery): merges with the Eagle Artillery into an always-active Town Hall weapon targeting both ground and air with no death bomb; exact tile range is unverified in this dataset and should be checked against in-game stats.",
+"TH18: Town Hall weapon is removed and replaced by a defending Guardian (Smasher, Longshot, or Logger); Town Hall is no longer treated as a defensive building.",
+"TH19: Guardians move to the Guardian Shrine. Town Hall gains selectable defending troop modes per layout: Original (none), Barbarian Hall (15 Barbarians), Archer Hall (15 Archers), or Wizard Hall (4 Wizards)."
+],
+"sources": [
+"[https://clash-of-clans.1337wiki.com/town-hall/](https://clash-of-clans.1337wiki.com/town-hall/)",
+"[https://supercell.com/en/games/clashofclans/blog/release-notes/the-clash-of-titans-update-is-rolling-out/](https://supercell.com/en/games/clashofclans/blog/release-notes/the-clash-of-titans-update-is-rolling-out/)",
+"[https://blueprintcoc.com/blogs/new-clash-of-clans-update/th19-sneak-peek-1](https://blueprintcoc.com/blogs/new-clash-of-clans-update/th19-sneak-peek-1)"
+]
+},
+{
+"id": "cannon",
+"name": "Cannon",
+"category": "defense",
+"width": 3,
+"height": 3,
+"range": 9,
+"targets": "ground",
+"count": {
+"TH7": 5,
+"TH8": 5,
+"TH9": 5,
+"TH10": 6,
+"TH11": 7,
+"TH12": 7,
+"TH13": 7,
+"TH14": 7,
+"TH15": 7,
+"TH16": 3,
+"TH17": 0,
+"TH18": 0,
+"TH19": 0
+},
+"specialNotes": [
+"One Cannon can be geared up to Double Cannon mode (requires Builder Base Double Cannon level 4), reducing range from 9 tiles to 7 tiles.",
+"TH16 merged count is 3 (7 unmerged before building 2 Ricochet Cannons, which consume 4 Cannons).",
+"TH17–TH19 merged count is 0: 3 Ricochet Cannons consume 6 Cannons, and 1 Multi-Gear Tower consumes the final geared-up Cannon."
+],
+"sources": [
+"[https://clashofclans.fandom.com/wiki/Cannon/Home_Village](https://clashofclans.fandom.com/wiki/Cannon/Home_Village)",
+"[https://clash-of-clans.1337wiki.com/max-levels/](https://clash-of-clans.1337wiki.com/max-levels/)",
+"[https://clashclock.com/en/town-hall/17](https://clashclock.com/en/town-hall/17)"
+]
+},
+{
+"id": "archer_tower",
+"name": "Archer Tower",
+"category": "defense",
+"width": 3,
+"height": 3,
+"range": 10,
+"targets": "both",
+"count": {
+"TH7": 4,
+"TH8": 5,
+"TH9": 6,
+"TH10": 7,
+"TH11": 8,
+"TH12": 8,
+"TH13": 8,
+"TH14": 8,
+"TH15": 8,
+"TH16": 4,
+"TH17": 2,
+"TH18": 2,
+"TH19": 0
+},
+"specialNotes": [
+"One Archer Tower (from level 10 / TH8) can be geared up to Fast Attack mode (requires Builder Base Archer Tower level 6), changing range from 10 tiles to 8 tiles (buffed from 7 to 8 tiles in Feb 2026).",
+"TH16 merged count is 4 (8 unmerged before building 2 Multi-Archer Towers, which consume 4 Archer Towers).",
+"TH17 adds a 9th Archer Tower; after merging 3 Multi-Archer Towers (6 consumed) and 1 Multi-Gear Tower (1 geared-up Archer Tower consumed), 2 regular Archer Towers remain at TH17 and TH18.",
+"TH19 merged count is 0: 2 Firecracker Towers consume the remaining 2 Archer Towers (paired with 2 Scattershots)."
+],
+"sources": [
+"[https://clash-of-clans.1337wiki.com/archer-tower-home-village/](https://clash-of-clans.1337wiki.com/archer-tower-home-village/)",
+"[https://clashclock.com/en/town-hall/17](https://clashclock.com/en/town-hall/17)",
+"[https://supercell.com/en/games/clashofclans/blog/release-notes/the-clash-of-titans-update-is-rolling-out/](https://supercell.com/en/games/clashofclans/blog/release-notes/the-clash-of-titans-update-is-rolling-out/)"
+]
+},
+{
+"id": "mortar",
+"name": "Mortar",
+"category": "defense",
+"width": 3,
+"height": 3,
+"range": 11,
+"targets": "ground",
+"count": {
+"TH7": 3,
+"TH8": 4,
+"TH9": 4,
+"TH10": 4,
+"TH11": 4,
+"TH12": 4,
+"TH13": 4,
+"TH14": 4,
+"TH15": 4,
+"TH16": 4,
+"TH17": 4,
+"TH18": 4,
+"TH19": 4
+},
+"specialNotes": [
+"Has a minimum-range blind spot of 4 tiles (effective firing ring is 4–11 tiles).",
+"One Mortar (from level 8 / TH10) can be geared up to Multi Mortar mode (requires Builder Base Multi Mortar level 8), firing 3-shot bursts with the same 4–11 tile range."
+],
+"sources": [
+"[https://clash-of-clans.1337wiki.com/town-hall-level-8/](https://clash-of-clans.1337wiki.com/town-hall-level-8/)",
+"[https://clash-of-clans.1337wiki.com/builder-base/](https://clash-of-clans.1337wiki.com/builder-base/)"
+]
+},
+{
+"id": "air_defense",
+"name": "Air Defense",
+"category": "defense",
+"width": 3,
+"height": 3,
+"range": 10,
+"targets": "air",
+"count": {
+"TH7": 3,
+"TH8": 3,
+"TH9": 4,
+"TH10": 4,
+"TH11": 4,
+"TH12": 4,
+"TH13": 4,
+"TH14": 4,
+"TH15": 4,
+"TH16": 4,
+"TH17": 4,
+"TH18": 4,
+"TH19": 5
+},
+"specialNotes": [
+"5th Air Defense unlocks at Town Hall 19."
+],
+"sources": [
+"[https://clash-of-clans.1337wiki.com/town-hall-level-9/](https://clash-of-clans.1337wiki.com/town-hall-level-9/)",
+"[https://supercell.com/en/games/clashofclans/blog/release-notes/the-clash-of-titans-update-is-rolling-out/](https://supercell.com/en/games/clashofclans/blog/release-notes/the-clash-of-titans-update-is-rolling-out/)"
+]
+},
+{
+"id": "wizard_tower",
+"name": "Wizard Tower",
+"category": "defense",
+"width": 3,
+"height": 3,
+"range": 7,
+"targets": "both",
+"count": {
+"TH7": 2,
+"TH8": 3,
+"TH9": 4,
+"TH10": 4,
+"TH11": 5,
+"TH12": 5,
+"TH13": 5,
+"TH14": 5,
+"TH15": 5,
+"TH16": 5,
+"TH17": 5,
+"TH18": 2,
+"TH19": 2
+},
+"specialNotes": [
+"Deals splash damage to both ground and air units.",
+"TH18 adds a 6th Wizard Tower (6 unmerged), then 2 Super Wizard Towers consume 4 level-17 Wizard Towers, leaving 2 regular Wizard Towers at TH18 and TH19."
+],
+"sources": [
+"[https://clashofclans.fandom.com/wiki/Super_Wizard_Tower](https://clashofclans.fandom.com/wiki/Super_Wizard_Tower)",
+"[https://www.clash.ninja/blog/town-hall-18-is-here](https://www.clash.ninja/blog/town-hall-18-is-here)",
+"[https://clash-of-clans.1337wiki.com/town-hall-level-9/](https://clash-of-clans.1337wiki.com/town-hall-level-9/)"
+]
+},
+{
+"id": "air_sweeper",
+"name": "Air Sweeper",
+"category": "defense",
+"width": 2,
+"height": 2,
+"range": 15,
+"targets": "air",
+"count": {
+"TH7": 1,
+"TH8": 1,
+"TH9": 2,
+"TH10": 2,
+"TH11": 2,
+"TH12": 2,
+"TH13": 2,
+"TH14": 2,
+"TH15": 2,
+"TH16": 2,
+"TH17": 2,
+"TH18": 2,
+"TH19": 2
+},
+"specialNotes": [
+"Deals no direct damage; pushes back air units within a directional cone (1–15 tiles) rotatable in 45-degree increments."
+],
+"sources": [
+"[https://clash-of-clans.1337wiki.com/town-hall-level-7/](https://clash-of-clans.1337wiki.com/town-hall-level-7/)",
+"[https://clash-of-clans.1337wiki.com/town-hall-level-9/](https://clash-of-clans.1337wiki.com/town-hall-level-9/)"
+]
+},
+{
+"id": "hidden_tesla",
+"name": "Hidden Tesla",
+"category": "defense",
+"width": 2,
+"height": 2,
+"range": 7,
+"targets": "both",
+"count": {
+"TH7": 2,
+"TH8": 3,
+"TH9": 4,
+"TH10": 4,
+"TH11": 4,
+"TH12": 5,
+"TH13": 5,
+"TH14": 5,
+"TH15": 5,
+"TH16": 5,
+"TH17": 5,
+"TH18": 5,
+"TH19": 5
+},
+"specialNotes": [
+"Remains hidden until an enemy enters its 6-tile trigger radius or 51% destruction is reached; does not block troop deployment while hidden.",
+"Attack range once revealed is 7 tiles."
+],
+"sources": [
+"[https://clash-of-clans.1337wiki.com/town-hall-level-7/](https://clash-of-clans.1337wiki.com/town-hall-level-7/)",
+"[https://clash-of-clans.1337wiki.com/town-hall-level-9/](https://clash-of-clans.1337wiki.com/town-hall-level-9/)",
+"[https://clash-of-clans.1337wiki.com/walls-home-village/](https://clash-of-clans.1337wiki.com/walls-home-village/)"
+]
+},
+{
+"id": "bomb_tower",
+"name": "Bomb Tower",
+"category": "defense",
+"width": 3,
+"height": 3,
+"range": 6,
+"targets": "ground",
+"count": {
+"TH7": 0,
+"TH8": 1,
+"TH9": 1,
+"TH10": 2,
+"TH11": 2,
+"TH12": 2,
+"TH13": 2,
+"TH14": 2,
+"TH15": 2,
+"TH16": 2,
+"TH17": 2,
+"TH18": 2,
+"TH19": 2
+},
+"specialNotes": [
+"Drops a high-damage ground bomb upon destruction."
+],
+"sources": [
+"[https://clash-of-clans.1337wiki.com/town-hall-level-8/](https://clash-of-clans.1337wiki.com/town-hall-level-8/)",
+"[https://clash-of-clans.1337wiki.com/defensive-buildings/](https://clash-of-clans.1337wiki.com/defensive-buildings/)"
+]
+},
+{
+"id": "x_bow",
+"name": "X-Bow",
+"category": "defense",
+"width": 3,
+"height": 3,
+"range": 14,
+"targets": "both",
+"count": {
+"TH7": 0,
+"TH8": 0,
+"TH9": 2,
+"TH10": 3,
+"TH11": 4,
+"TH12": 4,
+"TH13": 4,
+"TH14": 4,
+"TH15": 4,
+"TH16": 4,
+"TH17": 4,
+"TH18": 4,
+"TH19": 4
+},
+"specialNotes": [
+"Mode-dependent range and targeting: 14 tiles when set to Ground only; 11.5 tiles when set to Ground & Air.",
+"Runs on ammunition that reloads automatically upon logging in."
+],
+"sources": [
+"[https://clash-of-clans.1337wiki.com/town-hall-level-9/](https://clash-of-clans.1337wiki.com/town-hall-level-9/)",
+"[https://clash-of-clans.1337wiki.com/defensive-buildings/](https://clash-of-clans.1337wiki.com/defensive-buildings/)"
+]
+},
+{
+"id": "inferno_tower",
+"name": "Inferno Tower",
+"category": "defense",
+"width": 2,
+"height": 2,
+"range": 9,
+"targets": "both",
+"count": {
+"TH7": 0,
+"TH8": 0,
+"TH9": 0,
+"TH10": 2,
+"TH11": 2,
+"TH12": 3,
+"TH13": 3,
+"TH14": 3,
+"TH15": 3,
+"TH16": 3,
+"TH17": 3,
+"TH18": 3,
+"TH19": 3
+},
+"specialNotes": [
+"Mode-dependent range: 9 tiles in Single-Target mode (ramping damage); 10 tiles in Multi-Target mode (up to 5–6 targets depending on level).",
+"Runs on ammunition that reloads automatically upon logging in."
+],
+"sources": [
+"[https://clash-of-clans.1337wiki.com/defensive-buildings/](https://clash-of-clans.1337wiki.com/defensive-buildings/)",
+"[https://clash-of-clans.1337wiki.com/max-levels/](https://clash-of-clans.1337wiki.com/max-levels/)"
+]
+},
+{
+"id": "eagle_artillery",
+"name": "Eagle Artillery",
+"category": "defense",
+"width": 4,
+"height": 4,
+"range": 50,
+"targets": "both",
+"count": {
+"TH7": 0,
+"TH8": 0,
+"TH9": 0,
+"TH10": 0,
+"TH11": 1,
+"TH12": 1,
+"TH13": 1,
+"TH14": 1,
+"TH15": 1,
+"TH16": 1,
+"TH17": 0,
+"TH18": 0,
+"TH19": 0
+},
+"specialNotes": [
+"Has a 7-tile minimum-range blind spot (effective range 7–50 tiles).",
+"Activates only after a threshold of attacker housing space is deployed.",
+"Permanently merged into the Town Hall (Inferno Artillery) upon upgrading to Town Hall 17; count is 0 at TH17–TH19."
+],
+"sources": [
+"[https://clash-of-clans.1337wiki.com/town-hall/](https://clash-of-clans.1337wiki.com/town-hall/)",
+"[https://clashofclans.fandom.com/wiki/Firespitter](https://clashofclans.fandom.com/wiki/Firespitter)"
+]
+},
+{
+"id": "scattershot",
+"name": "Scattershot",
+"category": "defense",
+"width": 3,
+"height": 3,
+"range": 10,
+"targets": "both",
+"count": {
+"TH7": 0,
+"TH8": 0,
+"TH9": 0,
+"TH10": 0,
+"TH11": 0,
+"TH12": 0,
+"TH13": 2,
+"TH14": 2,
+"TH15": 2,
+"TH16": 2,
+"TH17": 2,
+"TH18": 2,
+"TH19": 0
+},
+"specialNotes": [
+"Has a 3-tile minimum-range blind spot (effective range 3–10 tiles) and deals cone splash damage behind its target.",
+"TH19 merged count is 0 (2 unmerged before building 2 Firecracker Towers, each consuming 1 level-7 Scattershot and 1 level-21 Archer Tower)."
+],
+"sources": [
+"[https://clashofclans.fandom.com/wiki/Firecracker_Tower](https://clashofclans.fandom.com/wiki/Firecracker_Tower)",
+"[https://supercell.com/en/games/clashofclans/blog/release-notes/the-clash-of-titans-update-is-rolling-out/](https://supercell.com/en/games/clashofclans/blog/release-notes/the-clash-of-titans-update-is-rolling-out/)"
+]
+},
+{
+"id": "spell_tower",
+"name": "Spell Tower",
+"category": "defense",
+"width": 2,
+"height": 2,
+"range": null,
+"targets": "both",
+"count": {
+"TH7": 0,
+"TH8": 0,
+"TH9": 0,
+"TH10": 0,
+"TH11": 0,
+"TH12": 0,
+"TH13": 0,
+"TH14": 0,
+"TH15": 2,
+"TH16": 2,
+"TH17": 2,
+"TH18": 2,
+"TH19": 2
+},
+"specialNotes": [
+"Does not fire direct attacks; casts a selectable defensive spell when triggered (recharges over time during battle).",
+"Activation radius depends on spell mode: Rage (9 tiles), Poison (9 tiles), Invisibility (4.5 tiles), Earthquake (added at TH17 level 4; exact activation radius unverified)."
+],
+"sources": [
+"[https://clash-of-clans.1337wiki.com/town-hall/](https://clash-of-clans.1337wiki.com/town-hall/)",
+"[https://clash-of-clans.1337wiki.com/defensive-buildings/](https://clash-of-clans.1337wiki.com/defensive-buildings/)",
+"[https://clashclock.com/en/town-hall/17](https://clashclock.com/en/town-hall/17)"
+]
+},
+{
+"id": "monolith",
+"name": "Monolith",
+"category": "defense",
+"width": 3,
+"height": 3,
+"range": 11,
+"targets": "both",
+"count": {
+"TH7": 0,
+"TH8": 0,
+"TH9": 0,
+"TH10": 0,
+"TH11": 0,
+"TH12": 0,
+"TH13": 0,
+"TH14": 0,
+"TH15": 1,
+"TH16": 1,
+"TH17": 1,
+"TH18": 1,
+"TH19": 1
+},
+"specialNotes": [
+"Dark Elixir defense dealing flat base damage plus percentage-based bonus damage scaling with the target's maximum hitpoints."
+],
+"sources": [
+"[https://clash-of-clans.1337wiki.com/town-hall/](https://clash-of-clans.1337wiki.com/town-hall/)",
+"[https://clash-of-clans.1337wiki.com/defensive-buildings/](https://clash-of-clans.1337wiki.com/defensive-buildings/)"
+]
+},
+{
+"id": "ricochet_cannon",
+"name": "Ricochet Cannon",
+"category": "defense",
+"width": 3,
+"height": 3,
+"range": 9,
+"targets": "ground",
+"count": {
+"TH7": 0,
+"TH8": 0,
+"TH9": 0,
+"TH10": 0,
+"TH11": 0,
+"TH12": 0,
+"TH13": 0,
+"TH14": 0,
+"TH15": 0,
+"TH16": 2,
+"TH17": 3,
+"TH18": 3,
+"TH19": 3
+},
+"specialNotes": [
+"Merged defense: each Ricochet Cannon permanently consumes 2 level-21 Cannons (geared-up Cannon cannot be used).",
+"Base targeting range is 9 tiles; cannonballs ricochet to hit a secondary ground target up to 12.5 tiles away."
+],
+"sources": [
+"[https://clash-of-clans.1337wiki.com/max-levels/](https://clash-of-clans.1337wiki.com/max-levels/)",
+"[https://clash-of-clans.1337wiki.com/defensive-buildings/](https://clash-of-clans.1337wiki.com/defensive-buildings/)",
+"[https://clashclock.com/en/town-hall/17](https://clashclock.com/en/town-hall/17)"
+]
+},
+{
+"id": "multi_archer_tower",
+"name": "Multi-Archer Tower",
+"category": "defense",
+"width": 3,
+"height": 3,
+"range": 10,
+"targets": "both",
+"count": {
+"TH7": 0,
+"TH8": 0,
+"TH9": 0,
+"TH10": 0,
+"TH11": 0,
+"TH12": 0,
+"TH13": 0,
+"TH14": 0,
+"TH15": 0,
+"TH16": 2,
+"TH17": 3,
+"TH18": 3,
+"TH19": 3
+},
+"specialNotes": [
+"Merged defense: each Multi-Archer Tower permanently consumes 2 level-21 Archer Towers (geared-up Archer Tower cannot be used).",
+"Fires 3 arrows simultaneously; can split across up to 3 targets or focus fire on fewer targets."
+],
+"sources": [
+"[https://clash-of-clans.1337wiki.com/archer-tower-home-village/](https://clash-of-clans.1337wiki.com/archer-tower-home-village/)",
+"[https://clashclock.com/en/town-hall/17](https://clashclock.com/en/town-hall/17)"
+]
+},
+{
+"id": "multi_gear_tower",
+"name": "Multi-Gear Tower",
+"category": "defense",
+"width": 3,
+"height": 3,
+"range": 12,
+"targets": "both",
+"count": {
+"TH7": 0,
+"TH8": 0,
+"TH9": 0,
+"TH10": 0,
+"TH11": 0,
+"TH12": 0,
+"TH13": 0,
+"TH14": 0,
+"TH15": 0,
+"TH16": 0,
+"TH17": 1,
+"TH18": 1,
+"TH19": 1
+},
+"specialNotes": [
+"Merged defense unlocked at TH17: permanently consumes 1 geared-up level-21 Cannon and 1 geared-up level-21 Archer Tower.",
+"Mode-dependent range: 12 tiles in Long Range mode; 8 tiles in Fast Attack mode. Both modes target ground and air.",
+"Tile footprint of 3x3 matches standard merged Archer/Cannon towers; verify against in-game grid if needed."
+],
+"sources": [
+"[https://clash-of-clans.1337wiki.com/archer-tower-home-village/](https://clash-of-clans.1337wiki.com/archer-tower-home-village/)",
+"[https://www.clash.ninja/guides/history-of-updates-what-has-changed](https://www.clash.ninja/guides/history-of-updates-what-has-changed)",
+"[https://clashclock.com/en/town-hall/17](https://clashclock.com/en/town-hall/17)"
+]
+},
+{
+"id": "firespitter",
+"name": "Firespitter",
+"category": "defense",
+"width": 3,
+"height": 3,
+"range": 16,
+"targets": "both",
+"count": {
+"TH7": 0,
+"TH8": 0,
+"TH9": 0,
+"TH10": 0,
+"TH11": 0,
+"TH12": 0,
+"TH13": 0,
+"TH14": 0,
+"TH15": 0,
+"TH16": 0,
+"TH17": 2,
+"TH18": 2,
+"TH19": 2
+},
+"specialNotes": [
+"Directional defense covering an approximate 150-degree arc; rotatable in 90-degree increments.",
+"Fires bursts of 20 piercing projectiles that can hit up to 2 targets each (ground or air)."
+],
+"sources": [
+"[https://clashofclans.fandom.com/wiki/Firespitter](https://clashofclans.fandom.com/wiki/Firespitter)",
+"[https://clashclock.com/en/town-hall/17](https://clashclock.com/en/town-hall/17)"
+]
+},
+{
+"id": "super_wizard_tower",
+"name": "Super Wizard Tower",
+"category": "defense",
+"width": 3,
+"height": 3,
+"range": 8,
+"targets": "both",
+"count": {
+"TH7": 0,
+"TH8": 0,
+"TH9": 0,
+"TH10": 0,
+"TH11": 0,
+"TH12": 0,
+"TH13": 0,
+"TH14": 0,
+"TH15": 0,
+"TH16": 0,
+"TH17": 0,
+"TH18": 2,
+"TH19": 2
+},
+"specialNotes": [
+"Merged defense unlocked at TH18: each permanently consumes 2 level-17 Wizard Towers.",
+"Primary attack range is 8 tiles; chains lightning to up to 15 additional targets within 4 tiles of the primary target (up to 12 tiles situational reach)."
+],
+"sources": [
+"[https://clashofclans.fandom.com/wiki/Super_Wizard_Tower](https://clashofclans.fandom.com/wiki/Super_Wizard_Tower)",
+"[https://www.clash.ninja/blog/town-hall-18-is-here](https://www.clash.ninja/blog/town-hall-18-is-here)"
+]
+},
+{
+"id": "revenge_tower",
+"name": "Revenge Tower",
+"category": "defense",
+"width": 3,
+"height": 3,
+"range": 11,
+"targets": "both",
+"count": {
+"TH7": 0,
+"TH8": 0,
+"TH9": 0,
+"TH10": 0,
+"TH11": 0,
+"TH12": 0,
+"TH13": 0,
+"TH14": 0,
+"TH15": 0,
+"TH16": 0,
+"TH17": 0,
+"TH18": 1,
+"TH19": 1
+},
+"specialNotes": [
+"Dark Elixir reactive defense unlocked at TH18; dormant at battle start until 5 buildings are destroyed.",
+"Escalates across 3 stages: Stage 1 (5 buildings destroyed, single target), Stage 2 (20 buildings destroyed, faster + bounces to 2nd target), Stage 3 (40 buildings destroyed, fastest + bounces to 3rd target).",
+"Base attack range is 11 tiles; bounce chains can reach up to ~15 tiles situationally."
+],
+"sources": [
+"[https://clashofclans.fandom.com/wiki/Revenge_Tower](https://clashofclans.fandom.com/wiki/Revenge_Tower)",
+"[https://www.clash.ninja/blog/town-hall-18-is-here](https://www.clash.ninja/blog/town-hall-18-is-here)",
+"[https://www.sportskeeda.com/mobile-games/clash-clans-town-hall-18-update-new-defenses-and-spell](https://www.sportskeeda.com/mobile-games/clash-clans-town-hall-18-update-new-defenses-and-spell)"
+]
+},
+{
+"id": "spiky_tower",
+"name": "Spiky Tower",
+"category": "defense",
+"width": 3,
+"height": 3,
+"range": null,
+"targets": "both",
+"count": {
+"TH7": 0,
+"TH8": 0,
+"TH9": 0,
+"TH10": 0,
+"TH11": 0,
+"TH12": 0,
+"TH13": 0,
+"TH14": 0,
+"TH15": 0,
+"TH16": 0,
+"TH17": 0,
+"TH18": 0,
+"TH19": 2
+},
+"specialNotes": [
+"Dark Elixir signature defense unlocked at TH19; does not actively attack troops (range set to null).",
+"Wakes up when an enemy unit enters within 11 tiles (1-second spin-up) and retaliates against every direct hit (melee, projectile, or splash) regardless of attacker distance, dealing 6% (lv1) or 9% (lv2) of the attacker's max HP.",
+"Immune to Freeze Spells; spells and Hero Equipment abilities do not trigger spikes; the destroying hit does not trigger a spike."
+],
+"sources": [
+"[https://supercell.com/en/games/clashofclans/blog/release-notes/the-clash-of-titans-update-is-rolling-out/](https://supercell.com/en/games/clashofclans/blog/release-notes/the-clash-of-titans-update-is-rolling-out/)",
+"[https://clashofclans.fandom.com/wiki/Spiky_Tower](https://clashofclans.fandom.com/wiki/Spiky_Tower)"
+]
+},
+{
+"id": "firecracker_tower",
+"name": "Firecracker Tower",
+"category": "defense",
+"width": 3,
+"height": 3,
+"range": 10,
+"targets": "both",
+"count": {
+"TH7": 0,
+"TH8": 0,
+"TH9": 0,
+"TH10": 0,
+"TH11": 0,
+"TH12": 0,
+"TH13": 0,
+"TH14": 0,
+"TH15": 0,
+"TH16": 0,
+"TH17": 0,
+"TH18": 0,
+"TH19": 2
+},
+"specialNotes": [
+"Merged defense unlocked at TH19: each permanently consumes 1 level-21 Archer Tower and 1 level-7 Scattershot.",
+"Fires rockets at 10-tile range with no minimum-range blind spot, splashing in a 90-degree cone up to 5 tiles behind the primary target."
+],
+"sources": [
+"[https://supercell.com/en/games/clashofclans/blog/release-notes/the-clash-of-titans-update-is-rolling-out/](https://supercell.com/en/games/clashofclans/blog/release-notes/the-clash-of-titans-update-is-rolling-out/)",
+"[https://clashofclans.fandom.com/wiki/Firecracker_Tower](https://clashofclans.fandom.com/wiki/Firecracker_Tower)"
+]
+},
+{
+"id": "crafting_station",
+"name": "Crafting Station",
+"category": "defense",
+"width": 3,
+"height": 3,
+"range": null,
+"targets": "both",
+"count": {
+"TH7": 0,
+"TH8": 0,
+"TH9": 0,
+"TH10": 0,
+"TH11": 1,
+"TH12": 1,
+"TH13": 1,
+"TH14": 1,
+"TH15": 1,
+"TH16": 1,
+"TH17": 1,
+"TH18": 1,
+"TH19": 1
+},
+"specialNotes": [
+"Opened to TH11+ starting August 1, 2026 (Crafting Phase 4); houses one selectable seasonal Crafted Defense.",
+"Attack range and exact mechanics vary by active seasonal Crafted Defense (e.g., Phase 4: Hot Candle, Hero Hunter, Cake-A-Pult, all targeting ground and air; range set to null as it is not fixed)."
+],
+"sources": [
+"[https://clash-of-clans.1337wiki.com/town-hall/](https://clash-of-clans.1337wiki.com/town-hall/)",
+"[https://clash-of-clans.1337wiki.com/defensive-buildings/](https://clash-of-clans.1337wiki.com/defensive-buildings/)",
+"[https://clashofclans.fandom.com/wiki/Bomb_Hive](https://clashofclans.fandom.com/wiki/Bomb_Hive)"
+]
+},
+{
+"id": "wall",
+"name": "Wall",
+"category": "wall",
+"width": 1,
+"height": 1,
+"range": null,
+"targets": "none",
+"count": {
+"TH7": 175,
+"TH8": 225,
+"TH9": 250,
+"TH10": 275,
+"TH11": 300,
+"TH12": 300,
+"TH13": 300,
+"TH14": 325,
+"TH15": 325,
+"TH16": 325,
+"TH17": 325,
+"TH18": 325,
+"TH19": 350
+},
+"specialNotes": [
+"Blocks ground troops and does not count toward destruction percentage.",
+"TH19 adds 25 additional Wall pieces (350 total)."
+],
+"sources": [
+"[https://clash-of-clans.1337wiki.com/walls-home-village/](https://clash-of-clans.1337wiki.com/walls-home-village/)",
+"[https://clash-of-clans.1337wiki.com/town-hall-level-7/](https://clash-of-clans.1337wiki.com/town-hall-level-7/)",
+"[https://clash-of-clans.1337wiki.com/town-hall-level-8/](https://clash-of-clans.1337wiki.com/town-hall-level-8/)",
+"[https://clash-of-clans.1337wiki.com/town-hall-level-9/](https://clash-of-clans.1337wiki.com/town-hall-level-9/)",
+"[https://supercell.com/en/games/clashofclans/blog/release-notes/the-clash-of-titans-update-is-rolling-out/](https://supercell.com/en/games/clashofclans/blog/release-notes/the-clash-of-titans-update-is-rolling-out/)"
+]
+},
+{
+"id": "bomb",
+"name": "Bomb",
+"category": "trap",
+"width": 1,
+"height": 1,
+"range": null,
+"targets": "ground",
+"count": {
+"TH7": 6,
+"TH8": 6,
+"TH9": 6,
+"TH10": 6,
+"TH11": 6,
+"TH12": 6,
+"TH13": 7,
+"TH14": 8,
+"TH15": 8,
+"TH16": 8,
+"TH17": 8,
+"TH18": 8,
+"TH19": 8
+},
+"specialNotes": [
+"Hidden ground trap; deals small-radius splash damage and knockback to low-housing-space troops. Does not block troop deployment."
+],
+"sources": [
+"[https://clashofclans.fandom.com/wiki/Bomb](https://clashofclans.fandom.com/wiki/Bomb)",
+"[https://clash-of-clans.1337wiki.com/town-hall-level-7/](https://clash-of-clans.1337wiki.com/town-hall-level-7/)"
+]
+},
+{
+"id": "spring_trap",
+"name": "Spring Trap",
+"category": "trap",
+"width": 1,
+"height": 1,
+"range": null,
+"targets": "ground",
+"count": {
+"TH7": 4,
+"TH8": 6,
+"TH9": 6,
+"TH10": 6,
+"TH11": 6,
+"TH12": 8,
+"TH13": 9,
+"TH14": 9,
+"TH15": 9,
+"TH16": 9,
+"TH17": 9,
+"TH18": 9,
+"TH19": 10
+},
+"specialNotes": [
+"Hidden ground trap; reworked in October 2025 with expanded levels. 10th Spring Trap unlocks at TH19."
+],
+"sources": [
+"[https://clash-of-clans.1337wiki.com/town-hall-level-8/](https://clash-of-clans.1337wiki.com/town-hall-level-8/)",
+"[https://clash-of-clans.1337wiki.com/max-levels/](https://clash-of-clans.1337wiki.com/max-levels/)",
+"[https://supercell.com/en/games/clashofclans/blog/release-notes/the-clash-of-titans-update-is-rolling-out/](https://supercell.com/en/games/clashofclans/blog/release-notes/the-clash-of-titans-update-is-rolling-out/)"
+]
+},
+{
+"id": "air_bomb",
+"name": "Air Bomb",
+"category": "trap",
+"width": 1,
+"height": 1,
+"range": null,
+"targets": "air",
+"count": {
+"TH7": 2,
+"TH8": 4,
+"TH9": 4,
+"TH10": 5,
+"TH11": 5,
+"TH12": 6,
+"TH13": 6,
+"TH14": 7,
+"TH15": 7,
+"TH16": 7,
+"TH17": 7,
+"TH18": 7,
+"TH19": 7
+},
+"specialNotes": [
+"Hidden air trap dealing splash damage to nearby air troops."
+],
+"sources": [
+"[https://clash-of-clans.1337wiki.com/town-hall-level-8/](https://clash-of-clans.1337wiki.com/town-hall-level-8/)",
+"[https://clash-of-clans.1337wiki.com/max-levels/](https://clash-of-clans.1337wiki.com/max-levels/)"
+]
+},
+{
+"id": "giant_bomb",
+"name": "Giant Bomb",
+"category": "trap",
+"width": 2,
+"height": 2,
+"range": null,
+"targets": "ground",
+"count": {
+"TH7": 2,
+"TH8": 3,
+"TH9": 4,
+"TH10": 5,
+"TH11": 5,
+"TH12": 6,
+"TH13": 6,
+"TH14": 7,
+"TH15": 7,
+"TH16": 7,
+"TH17": 8,
+"TH18": 8,
+"TH19": 8
+},
+"specialNotes": [
+"Hidden 2x2 ground trap dealing heavy splash damage (3–4 tile explosion radius depending on level). 8th Giant Bomb unlocks at TH17."
+],
+"sources": [
+"[https://clashofclans.fandom.com/wiki/Giant_Bomb](https://clashofclans.fandom.com/wiki/Giant_Bomb)",
+"[https://clash-of-clans.1337wiki.com/town-hall-level-7/](https://clash-of-clans.1337wiki.com/town-hall-level-7/)",
+"[https://clash-of-clans.1337wiki.com/town-hall-level-8/](https://clash-of-clans.1337wiki.com/town-hall-level-8/)",
+"[https://clash-of-clans.1337wiki.com/town-hall-level-9/](https://clash-of-clans.1337wiki.com/town-hall-level-9/)",
+"[https://clashclock.com/en/town-hall/17](https://clashclock.com/en/town-hall/17)"
+]
+},
+{
+"id": "seeking_air_mine",
+"name": "Seeking Air Mine",
+"category": "trap",
+"width": 1,
+"height": 1,
+"range": null,
+"targets": "air",
+"count": {
+"TH7": 1,
+"TH8": 2,
+"TH9": 4,
+"TH10": 5,
+"TH11": 5,
+"TH12": 6,
+"TH13": 7,
+"TH14": 8,
+"TH15": 8,
+"TH16": 8,
+"TH17": 9,
+"TH18": 9,
+"TH19": 9
+},
+"specialNotes": [
+"Hidden single-target high-damage air trap; only triggered by air units of 5+ housing space (ignores Minions, Bats, and Lava Pups). 9th Seeking Air Mine unlocks at TH17."
+],
+"sources": [
+"[https://clash-of-clans.1337wiki.com/town-hall-level-7/](https://clash-of-clans.1337wiki.com/town-hall-level-7/)",
+"[https://clash-of-clans.1337wiki.com/town-hall-level-8/](https://clash-of-clans.1337wiki.com/town-hall-level-8/)",
+"[https://clash-of-clans.1337wiki.com/town-hall-level-9/](https://clash-of-clans.1337wiki.com/town-hall-level-9/)",
+"[https://clashclock.com/en/town-hall/17](https://clashclock.com/en/town-hall/17)"
+]
+},
+{
+"id": "skeleton_trap",
+"name": "Skeleton Trap",
+"category": "trap",
+"width": 1,
+"height": 1,
+"range": null,
+"targets": "both",
+"count": {
+"TH7": 0,
+"TH8": 2,
+"TH9": 2,
+"TH10": 3,
+"TH11": 3,
+"TH12": 3,
+"TH13": 3,
+"TH14": 4,
+"TH15": 4,
+"TH16": 4,
+"TH17": 4,
+"TH18": 4,
+"TH19": 4
+},
+"specialNotes": [
+"Hidden trap toggleable between Ground mode and Air mode (one mode active at a time per trap)."
+],
+"sources": [
+"[https://clash-of-clans.1337wiki.com/town-hall-level-8/](https://clash-of-clans.1337wiki.com/town-hall-level-8/)",
+"[https://clash-of-clans.1337wiki.com/max-levels/](https://clash-of-clans.1337wiki.com/max-levels/)"
+]
+},
+{
+"id": "tornado_trap",
+"name": "Tornado Trap",
+"category": "trap",
+"width": 1,
+"height": 1,
+"range": null,
+"targets": "both",
+"count": {
+"TH7": 0,
+"TH8": 0,
+"TH9": 0,
+"TH10": 0,
+"TH11": 1,
+"TH12": 1,
+"TH13": 1,
+"TH14": 1,
+"TH15": 1,
+"TH16": 1,
+"TH17": 1,
+"TH18": 1,
+"TH19": 1
+},
+"specialNotes": [
+"Hidden trap that creates a vortex pulling in and dealing minor damage to both ground and air troops."
+],
+"sources": [
+"[https://clash-of-clans.1337wiki.com/town-hall/](https://clash-of-clans.1337wiki.com/town-hall/)"
+]
+},
+{
+"id": "giga_bomb",
+"name": "Giga Bomb",
+"category": "trap",
+"width": 2,
+"height": 2,
+"range": null,
+"targets": "both",
+"count": {
+"TH7": 0,
+"TH8": 0,
+"TH9": 0,
+"TH10": 0,
+"TH11": 0,
+"TH12": 0,
+"TH13": 0,
+"TH14": 0,
+"TH15": 0,
+"TH16": 0,
+"TH17": 1,
+"TH18": 1,
+"TH19": 1
+},
+"specialNotes": [
+"Unlocked at TH17 when the death bomb was separated from the Town Hall.",
+"Unlike other traps, it is visible to attackers; requires 18 total housing space within its 3.5-tile trigger radius to detonate, dealing massive area damage and knockback to both ground and air units."
+],
+"sources": [
+"[https://clashofclans.fandom.com/wiki/Giga_Bomb](https://clashofclans.fandom.com/wiki/Giga_Bomb)",
+"[https://clashclock.com/en/town-hall/17](https://clashclock.com/en/town-hall/17)"
+]
+},
+{
+"id": "gold_mine",
+"name": "Gold Mine",
+"category": "resource",
+"width": 3,
+"height": 3,
+"range": null,
+"targets": "none",
+"count": {
+"TH7": 6,
+"TH8": 6,
+"TH9": 6,
+"TH10": 7,
+"TH11": 7,
+"TH12": 7,
+"TH13": 7,
+"TH14": 7,
+"TH15": 7,
+"TH16": 7,
+"TH17": 7,
+"TH18": 7,
+"TH19": 7
+},
+"specialNotes": [
+"7th Gold Mine unlocks at Town Hall 10."
+],
+"sources": [
+"[https://clash-of-clans.1337wiki.com/max-levels/](https://clash-of-clans.1337wiki.com/max-levels/)"
+]
+},
+{
+"id": "elixir_collector",
+"name": "Elixir Collector",
+"category": "resource",
+"width": 3,
+"height": 3,
+"range": null,
+"targets": "none",
+"count": {
+"TH7": 6,
+"TH8": 6,
+"TH9": 6,
+"TH10": 7,
+"TH11": 7,
+"TH12": 7,
+"TH13": 7,
+"TH14": 7,
+"TH15": 7,
+"TH16": 7,
+"TH17": 7,
+"TH18": 7,
+"TH19": 7
+},
+"specialNotes": [
+"7th Elixir Collector unlocks at Town Hall 10."
+],
+"sources": [
+"[https://clash-of-clans.1337wiki.com/max-levels/](https://clash-of-clans.1337wiki.com/max-levels/)"
+]
+},
+{
+"id": "dark_elixir_drill",
+"name": "Dark Elixir Drill",
+"category": "resource",
+"width": 3,
+"height": 3,
+"range": null,
+"targets": "none",
+"count": {
+"TH7": 1,
+"TH8": 2,
+"TH9": 3,
+"TH10": 3,
+"TH11": 3,
+"TH12": 3,
+"TH13": 3,
+"TH14": 3,
+"TH15": 3,
+"TH16": 3,
+"TH17": 3,
+"TH18": 3,
+"TH19": 3
+},
+"specialNotes": [
+"1st unlocks at TH7, 2nd at TH8, 3rd at TH9."
+],
+"sources": [
+"[https://cocbasedrop.com/blog/coc-upgrade-priority-th8-what-to-upgrade-first-2026](https://cocbasedrop.com/blog/coc-upgrade-priority-th8-what-to-upgrade-first-2026)",
+"[https://clash-of-clans.1337wiki.com/town-hall-level-9/](https://clash-of-clans.1337wiki.com/town-hall-level-9/)"
+]
+},
+{
+"id": "gold_storage",
+"name": "Gold Storage",
+"category": "storage",
+"width": 3,
+"height": 3,
+"range": null,
+"targets": "none",
+"count": {
+"TH7": 2,
+"TH8": 3,
+"TH9": 4,
+"TH10": 4,
+"TH11": 4,
+"TH12": 4,
+"TH13": 4,
+"TH14": 4,
+"TH15": 4,
+"TH16": 4,
+"TH17": 4,
+"TH18": 4,
+"TH19": 4
+},
+"specialNotes": [
+"Immune to direct damage from resource-protected spells (Lightning, Earthquake)."
+],
+"sources": [
+"[https://cocbasedrop.com/blog/coc-upgrade-priority-th8-what-to-upgrade-first-2026](https://cocbasedrop.com/blog/coc-upgrade-priority-th8-what-to-upgrade-first-2026)",
+"[https://clash-of-clans.1337wiki.com/town-hall-level-9/](https://clash-of-clans.1337wiki.com/town-hall-level-9/)"
+]
+},
+{
+"id": "elixir_storage",
+"name": "Elixir Storage",
+"category": "storage",
+"width": 3,
+"height": 3,
+"range": null,
+"targets": "none",
+"count": {
+"TH7": 2,
+"TH8": 3,
+"TH9": 4,
+"TH10": 4,
+"TH11": 4,
+"TH12": 4,
+"TH13": 4,
+"TH14": 4,
+"TH15": 4,
+"TH16": 4,
+"TH17": 4,
+"TH18": 4,
+"TH19": 4
+},
+"specialNotes": [
+"Immune to direct damage from resource-protected spells (Lightning, Earthquake)."
+],
+"sources": [
+"[https://cocbasedrop.com/blog/coc-upgrade-priority-th8-what-to-upgrade-first-2026](https://cocbasedrop.com/blog/coc-upgrade-priority-th8-what-to-upgrade-first-2026)",
+"[https://clash-of-clans.1337wiki.com/town-hall-level-9/](https://clash-of-clans.1337wiki.com/town-hall-level-9/)"
+]
+},
+{
+"id": "dark_elixir_storage",
+"name": "Dark Elixir Storage",
+"category": "storage",
+"width": 3,
+"height": 3,
+"range": null,
+"targets": "none",
+"count": {
+"TH7": 1,
+"TH8": 1,
+"TH9": 1,
+"TH10": 1,
+"TH11": 1,
+"TH12": 1,
+"TH13": 1,
+"TH14": 1,
+"TH15": 1,
+"TH16": 1,
+"TH17": 1,
+"TH18": 1,
+"TH19": 1
+},
+"specialNotes": [
+"Unlocks at TH7. Immune to direct damage from Lightning and Earthquake Spells."
+],
+"sources": [
+"[https://clash-of-clans.1337wiki.com/town-hall-level-7/](https://clash-of-clans.1337wiki.com/town-hall-level-7/)"
+]
+},
+{
+"id": "army_camp",
+"name": "Army Camp",
+"category": "army",
+"width": 4,
+"height": 4,
+"range": null,
+"targets": "none",
+"count": {
+"TH7": 4,
+"TH8": 4,
+"TH9": 4,
+"TH10": 4,
+"TH11": 4,
+"TH12": 4,
+"TH13": 4,
+"TH14": 4,
+"TH15": 4,
+"TH16": 4,
+"TH17": 4,
+"TH18": 4,
+"TH19": 4
+},
+"specialNotes": [
+"4th Army Camp unlocks at TH7. Footprint is 4x4 tiles (reduced from 5x5 in an earlier game update)."
+],
+"sources": [
+"[https://clashofclans.fandom.com/wiki/Army_Camp/Home_Village](https://clashofclans.fandom.com/wiki/Army_Camp/Home_Village)",
+"[https://clash-of-clans.1337wiki.com/town-hall-level-7/](https://clash-of-clans.1337wiki.com/town-hall-level-7/)"
+]
+},
+{
+"id": "barracks",
+"name": "Barracks",
+"category": "army",
+"width": 3,
+"height": 3,
+"range": null,
+"targets": "none",
+"count": {
+"TH7": 1,
+"TH8": 1,
+"TH9": 1,
+"TH10": 1,
+"TH11": 1,
+"TH12": 1,
+"TH13": 1,
+"TH14": 1,
+"TH15": 1,
+"TH16": 1,
+"TH17": 1,
+"TH18": 1,
+"TH19": 1
+},
+"specialNotes": [
+"Consolidated to a single Barracks building in the TH15 update (October 2022)."
+],
+"sources": [
+"[https://clash-of-clans.1337wiki.com/max-levels/](https://clash-of-clans.1337wiki.com/max-levels/)"
+]
+},
+{
+"id": "dark_barracks",
+"name": "Dark Barracks",
+"category": "army",
+"width": 3,
+"height": 3,
+"range": null,
+"targets": "none",
+"count": {
+"TH7": 1,
+"TH8": 1,
+"TH9": 1,
+"TH10": 1,
+"TH11": 1,
+"TH12": 1,
+"TH13": 1,
+"TH14": 1,
+"TH15": 1,
+"TH16": 1,
+"TH17": 1,
+"TH18": 1,
+"TH19": 1
+},
+"specialNotes": [
+"Unlocks at TH7. Consolidated to a single Dark Barracks building in October 2022."
+],
+"sources": [
+"[https://clash-of-clans.1337wiki.com/town-hall-level-7/](https://clash-of-clans.1337wiki.com/town-hall-level-7/)"
+]
+},
+{
+"id": "squad_barracks",
+"name": "Squad Barracks",
+"category": "army",
+"width": 3,
+"height": 3,
+"range": null,
+"targets": "none",
+"count": {
+"TH7": 0,
+"TH8": 1,
+"TH9": 1,
+"TH10": 1,
+"TH11": 1,
+"TH12": 1,
+"TH13": 1,
+"TH14": 1,
+"TH15": 1,
+"TH16": 1,
+"TH17": 1,
+"TH18": 1,
+"TH19": 1
+},
+"specialNotes": [
+"Introduced in the November 2026 Clash of Titans (TH19) update; unlocks at TH8 with 12 levels (1 per Town Hall from TH8 through TH19)."
+],
+"sources": [
+"[https://clashofclans.fandom.com/wiki/Squad_Barracks](https://clashofclans.fandom.com/wiki/Squad_Barracks)",
+"[https://www.clash.ninja/guides/what-are-squads](https://www.clash.ninja/guides/what-are-squads)"
+]
+},
+{
+"id": "laboratory",
+"name": "Laboratory",
+"category": "army",
+"width": 3,
+"height": 3,
+"range": null,
+"targets": "none",
+"count": {
+"TH7": 1,
+"TH8": 1,
+"TH9": 1,
+"TH10": 1,
+"TH11": 1,
+"TH12": 1,
+"TH13": 1,
+"TH14": 1,
+"TH15": 1,
+"TH16": 1,
+"TH17": 1,
+"TH18": 1,
+"TH19": 1
+},
+"specialNotes": [
+"Footprint is 3x3 tiles (reduced from 4x4 in an earlier update)."
+],
+"sources": [
+"[https://www.clash.ninja/guides/history-of-updates-what-has-changed](https://www.clash.ninja/guides/history-of-updates-what-has-changed)"
+]
+},
+{
+"id": "spell_factory",
+"name": "Spell Factory",
+"category": "army",
+"width": 3,
+"height": 3,
+"range": null,
+"targets": "none",
+"count": {
+"TH7": 1,
+"TH8": 1,
+"TH9": 1,
+"TH10": 1,
+"TH11": 1,
+"TH12": 1,
+"TH13": 1,
+"TH14": 1,
+"TH15": 1,
+"TH16": 1,
+"TH17": 1,
+"TH18": 1,
+"TH19": 1
+},
+"specialNotes": [],
+"sources": [
+"[https://clash-of-clans.1337wiki.com/max-levels/](https://clash-of-clans.1337wiki.com/max-levels/)"
+]
+},
+{
+"id": "dark_spell_factory",
+"name": "Dark Spell Factory",
+"category": "army",
+"width": 3,
+"height": 3,
+"range": null,
+"targets": "none",
+"count": {
+"TH7": 0,
+"TH8": 1,
+"TH9": 1,
+"TH10": 1,
+"TH11": 1,
+"TH12": 1,
+"TH13": 1,
+"TH14": 1,
+"TH15": 1,
+"TH16": 1,
+"TH17": 1,
+"TH18": 1,
+"TH19": 1
+},
+"specialNotes": [
+"Unlocks at TH8."
+],
+"sources": [
+"[https://clash-of-clans.1337wiki.com/town-hall-level-8/](https://clash-of-clans.1337wiki.com/town-hall-level-8/)"
+]
+},
+{
+"id": "blacksmith",
+"name": "Blacksmith",
+"category": "army",
+"width": 3,
+"height": 3,
+"range": null,
+"targets": "none",
+"count": {
+"TH7": 0,
+"TH8": 1,
+"TH9": 1,
+"TH10": 1,
+"TH11": 1,
+"TH12": 1,
+"TH13": 1,
+"TH14": 1,
+"TH15": 1,
+"TH16": 1,
+"TH17": 1,
+"TH18": 1,
+"TH19": 1
+},
+"specialNotes": [
+"Unlocks at TH8; stores Ores and upgrades Hero Equipment."
+],
+"sources": [
+"[https://clash-of-clans.1337wiki.com/town-hall-level-8/](https://clash-of-clans.1337wiki.com/town-hall-level-8/)"
+]
+},
+{
+"id": "workshop",
+"name": "Workshop",
+"category": "army",
+"width": 4,
+"height": 4,
+"range": null,
+"targets": "none",
+"count": {
+"TH7": 0,
+"TH8": 0,
+"TH9": 0,
+"TH10": 0,
+"TH11": 0,
+"TH12": 1,
+"TH13": 1,
+"TH14": 1,
+"TH15": 1,
+"TH16": 1,
+"TH17": 1,
+"TH18": 1,
+"TH19": 1
+},
+"specialNotes": [
+"Unlocks at TH12; builds Siege Machines."
+],
+"sources": [
+"[https://clashofclans.fandom.com/wiki/Workshop](https://clashofclans.fandom.com/wiki/Workshop)"
+]
+},
+{
+"id": "pet_house",
+"name": "Pet House",
+"category": "army",
+"width": 3,
+"height": 3,
+"range": null,
+"targets": "none",
+"count": {
+"TH7": 0,
+"TH8": 0,
+"TH9": 0,
+"TH10": 0,
+"TH11": 0,
+"TH12": 0,
+"TH13": 0,
+"TH14": 1,
+"TH15": 1,
+"TH16": 1,
+"TH17": 1,
+"TH18": 1,
+"TH19": 1
+},
+"specialNotes": [
+"Unlocks at TH14; unlocks and upgrades Hero Pets."
+],
+"sources": [
+"[https://clash-of-clans.1337wiki.com/max-levels/](https://clash-of-clans.1337wiki.com/max-levels/)"
+]
+},
+{
+"id": "hero_hall",
+"name": "Hero Hall",
+"category": "army",
+"width": 4,
+"height": 4,
+"range": null,
+"targets": "none",
+"count": {
+"TH7": 1,
+"TH8": 1,
+"TH9": 1,
+"TH10": 1,
+"TH11": 1,
+"TH12": 1,
+"TH13": 1,
+"TH14": 1,
+"TH15": 1,
+"TH16": 1,
+"TH17": 1,
+"TH18": 1,
+"TH19": 1
+},
+"specialNotes": [
+"Replaced individual 3x3 Hero Altars in the November 2024 (TH17) update; manages hero unlocks, upgrades, and active Hero Banner slots."
+],
+"sources": [
+"[https://clash-of-clans.1337wiki.com/town-hall-level-7/](https://clash-of-clans.1337wiki.com/town-hall-level-7/)",
+"[https://clash-of-clans.1337wiki.com/town-hall-level-8/](https://clash-of-clans.1337wiki.com/town-hall-level-8/)"
+]
+},
+{
+"id": "hero_banner",
+"name": "Hero Banner",
+"category": "army",
+"width": 2,
+"height": 2,
+"range": null,
+"targets": "none",
+"count": {
+"TH7": 1,
+"TH8": 1,
+"TH9": 2,
+"TH10": 2,
+"TH11": 3,
+"TH12": 3,
+"TH13": 4,
+"TH14": 4,
+"TH15": 4,
+"TH16": 4,
+"TH17": 4,
+"TH18": 4,
+"TH19": 4
+},
+"specialNotes": [
+"Marks the patrol area of an assigned defending Hero; cannot be targeted or destroyed and does not count toward destruction percentage, but blocks troop deployment.",
+"Max defending Hero Banner slots: 1 at TH7–TH8, 2 at TH9–TH10, 3 at TH11–TH12, and 4 at TH13–TH19."
+],
+"sources": [
+"[https://clashofclans.fandom.com/wiki/Hero_Banner](https://clashofclans.fandom.com/wiki/Hero_Banner)",
+"[https://clash-of-clans.1337wiki.com/town-hall-level-8/](https://clash-of-clans.1337wiki.com/town-hall-level-8/)",
+"[https://clash-of-clans.1337wiki.com/town-hall-level-9/](https://clash-of-clans.1337wiki.com/town-hall-level-9/)"
+]
+},
+{
+"id": "clan_castle",
+"name": "Clan Castle",
+"category": "other",
+"width": 3,
+"height": 3,
+"range": null,
+"targets": "none",
+"count": {
+"TH7": 1,
+"TH8": 1,
+"TH9": 1,
+"TH10": 1,
+"TH11": 1,
+"TH12": 1,
+"TH13": 1,
+"TH14": 1,
+"TH15": 1,
+"TH16": 1,
+"TH17": 1,
+"TH18": 1,
+"TH19": 1
+},
+"specialNotes": [
+"Does not attack directly (range set to null, targets set to none); has a 12-tile troop-lure trigger radius that deploys donated Clan Castle troops."
+],
+"sources": [
+"[https://clash-of-clans.1337wiki.com/town-hall/](https://clash-of-clans.1337wiki.com/town-hall/)"
+]
+},
+{
+"id": "builders_hut",
+"name": "Builder's Hut",
+"category": "other",
+"width": 2,
+"height": 2,
+"range": null,
+"targets": "none",
+"count": {
+"TH7": 5,
+"TH8": 5,
+"TH9": 5,
+"TH10": 5,
+"TH11": 5,
+"TH12": 5,
+"TH13": 5,
+"TH14": 5,
+"TH15": 5,
+"TH16": 5,
+"TH17": 5,
+"TH18": 5,
+"TH19": 5
+},
+"specialNotes": [
+"Maximum of 5 Builder's Huts (purchased with Gems; optional for Town Hall upgrades).",
+"Non-defensive at TH7–TH13 (range: null, targets: none). Starting at TH14, upgrading a Builder's Hut to level 2+ adds a 7-tile turret targeting both ground and air, and deploys a Battle Builder to repair nearby buildings."
+],
+"sources": [
+"[https://clash-of-clans.1337wiki.com/town-hall/](https://clash-of-clans.1337wiki.com/town-hall/)",
+"[https://clash-of-clans.1337wiki.com/max-levels/](https://clash-of-clans.1337wiki.com/max-levels/)"
+]
+},
+{
+"id": "bobs_hut",
+"name": "B.O.B's Hut",
+"category": "other",
+"width": 2,
+"height": 2,
+"range": null,
+"targets": "none",
+"count": {
+"TH7": 0,
+"TH8": 0,
+"TH9": 0,
+"TH10": 1,
+"TH11": 1,
+"TH12": 1,
+"TH13": 1,
+"TH14": 1,
+"TH15": 1,
+"TH16": 1,
+"TH17": 1,
+"TH18": 1,
+"TH19": 1
+},
+"specialNotes": [
+"Optional 6th builder unlocked by completing B.O.B Control tasks in Builder Base; earliest achievable at TH10 (requires 3 Home Village gear-ups including Mortar level 8 at TH10). Never gains a defensive turret."
+],
+"sources": [
+"[https://clashclock.com/blog/how-long-to-max-each-town-hall](https://clashclock.com/blog/how-long-to-max-each-town-hall)",
+"[https://clash-of-clans.1337wiki.com/builder-base/](https://clash-of-clans.1337wiki.com/builder-base/)"
+]
+},
+{
+"id": "helper_hut",
+"name": "Helper Hut",
+"category": "other",
+"width": 3,
+"height": 3,
+"range": null,
+"targets": "none",
+"count": {
+"TH7": 0,
+"TH8": 0,
+"TH9": 1,
+"TH10": 1,
+"TH11": 1,
+"TH12": 1,
+"TH13": 1,
+"TH14": 1,
+"TH15": 1,
+"TH16": 1,
+"TH17": 1,
+"TH18": 1,
+"TH19": 1
+},
+"specialNotes": [
+"Unlocks at TH9 (mandatory placement before upgrading to TH10); houses the Builder's Apprentice, Lab Assistant, and Alchemist."
+],
+"sources": [
+"[https://clash-of-clans.1337wiki.com/town-hall-level-9/](https://clash-of-clans.1337wiki.com/town-hall-level-9/)",
+"[https://clash-of-clans.1337wiki.com/town-hall/](https://clash-of-clans.1337wiki.com/town-hall/)"
+]
+},
+{
+"id": "guardian_shrine",
+"name": "Guardian Shrine",
+"category": "other",
+"width": null,
+"height": null,
+"range": null,
+"targets": "none",
+"count": {
+"TH7": 0,
+"TH8": 0,
+"TH9": 0,
+"TH10": 0,
+"TH11": 0,
+"TH12": 0,
+"TH13": 0,
+"TH14": 0,
+"TH15": 0,
+"TH16": 0,
+"TH17": 0,
+"TH18": 0,
+"TH19": 1
+},
+"specialNotes": [
+"Unlocks at TH19 (free and instant to place); houses and upgrades Guardians (Smasher, Longshot, Logger), which were previously tied to Town Hall 18.",
+"UNVERIFIED: Exact tile footprint (width and height) was not confirmed in official Supercell release notes or Clash of Clans Wiki stat tables as of December 1, 2026; set to null rather than guessing."
+],
+"sources": [
+"[https://supercell.com/en/games/clashofclans/blog/release-notes/the-clash-of-titans-update-is-rolling-out/](https://supercell.com/en/games/clashofclans/blog/release-notes/the-clash-of-titans-update-is-rolling-out/)",
+"[https://blueprintcoc.com/blogs/new-clash-of-clans-update/th19-sneak-peek-1](https://blueprintcoc.com/blogs/new-clash-of-clans-update/th19-sneak-peek-1)"
+]
+}
+]
+}
