@@ -1,4 +1,3 @@
-
 import rawBuildingData from "../data/buildings.json";
 
 import type {
@@ -8,48 +7,60 @@ import type {
   PlacedBuilding,
 } from "../types";
 
-// Configuration for the scoring system.
-// All weights add up to 1 for each strategy.
-
+// Strategy weights emphasize the different objectives.
+// Every strategy's weights sum to 1.
 const SCORE_WEIGHTS = {
   loot: {
-    storageProtection: 0.60,
-    storageSpacing: 0.18,
-    townHallProtection: 0.12,
-    edgeSafety: 0.10,
-  },
-
-  war: {
-    townHallDepth: 0.28,
-    townHallProtection: 0.45,
-    defenseSpread: 0.17,
-    edgeSafety: 0.10,
-  },
-
-  balanced: {
-    storageProtection: 0.30,
-    townHallDepth: 0.20,
-    townHallProtection: 0.30,
+    storageGroundIsolation: 0.24,
+    storageGroundCoverage: 0.17,
+    storageAirCoverage: 0.22,
+    wallContinuity: 0.12,
     storageSpacing: 0.10,
-    edgeSafety: 0.10,
+    townHallGroundIsolation: 0.08,
+    townHallAirCoverage: 0.05,
+    edgeSafety: 0.02,
+  },
+  war: {
+    townHallGroundIsolation: 0.26,
+    townHallGroundCoverage: 0.18,
+    townHallAirCoverage: 0.22,
+    defenseSpread: 0.12,
+    wallContinuity: 0.10,
+    townHallDepth: 0.08,
+    edgeSafety: 0.04,
+  },
+  balanced: {
+    storageGroundIsolation: 0.18,
+    storageGroundCoverage: 0.12,
+    storageAirCoverage: 0.17,
+    townHallGroundIsolation: 0.14,
+    townHallGroundCoverage: 0.10,
+    townHallAirCoverage: 0.12,
+    storageSpacing: 0.06,
+    townHallDepth: 0.04,
+    wallContinuity: 0.04,
+    edgeSafety: 0.03,
   },
 };
 
 const dataset = rawBuildingData as unknown as BuildingsDataset;
 
 const buildingDefinitions = new Map<string, BuildingDef>(
-  dataset.buildings.map((building) => [
-    building.id,
-    building,
-  ])
+  dataset.buildings.map((building) => [building.id, building])
 );
+
+type AttackMode = "ground" | "air";
 
 interface Point {
   x: number;
   y: number;
 }
 
-// Get the center of a building.
+interface DefenseProfile {
+  range: number;
+  targets: "ground" | "air" | "both";
+}
+
 function getCenter(building: PlacedBuilding): Point {
   return {
     x: building.x + building.w / 2,
@@ -57,49 +68,75 @@ function getCenter(building: PlacedBuilding): Point {
   };
 }
 
-// Calculate Euclidean distance.
 function distance(a: Point, b: Point): number {
   return Math.hypot(a.x - b.x, a.y - b.y);
 }
 
-// Keep a value between 0 and 1.
 function clamp(value: number): number {
   return Math.max(0, Math.min(1, value));
 }
 
-// Calculate average defensive coverage of important buildings.
+// Use only defenses with known, non-directional range profiles.
+// Firespitter is deliberately excluded until building rotation is represented
+// in the layout model. Spiky Tower is reactive, not a ranged attacker.
+// Crafting Station has phase-dependent defenses and no fixed range in the dataset.
+function getDefenseProfile(
+  building: PlacedBuilding,
+  base: Base
+): DefenseProfile | null {
+  if (building.buildingId === "firespitter") return null;
+
+  // Town Hall weapons existed at TH12-TH16. The TH17 range is unverified,
+  // while TH18-TH19 use different defensive mechanics.
+  if (building.buildingId === "town_hall") {
+    const level = Number(base.th.slice(2));
+    if (level >= 12 && level <= 16) {
+      return { range: 10, targets: "both" };
+    }
+    return null;
+  }
+
+  const definition = buildingDefinitions.get(building.buildingId);
+  if (!definition || definition.range === null || definition.targets === "none") {
+    return null;
+  }
+
+  return {
+    range: definition.range,
+    targets: definition.targets,
+  };
+}
+
+function canTargetMode(
+  profile: DefenseProfile,
+  mode: AttackMode
+): boolean {
+  return profile.targets === "both" || profile.targets === mode;
+}
+
+// Average the share of important targets covered by at least four suitable
+// defenses within their documented range. Ground and air coverage are separate.
 function calculateCoverage(
   targets: PlacedBuilding[],
-  defenses: PlacedBuilding[]
+  defenses: PlacedBuilding[],
+  base: Base,
+  mode: AttackMode
 ): number {
-
   if (targets.length === 0) return 0;
 
   let totalScore = 0;
 
   for (const target of targets) {
     const targetCenter = getCenter(target);
-
     let coveringDefenses = 0;
 
     for (const defense of defenses) {
-      const definition = buildingDefinitions.get(
-        defense.buildingId
-      );
+      if (defense.id === target.id) continue;
 
-      if (
-        !definition ||
-        definition.range === null
-      ) {
-        continue;
-      }
+      const profile = getDefenseProfile(defense, base);
+      if (!profile || !canTargetMode(profile, mode)) continue;
 
-      const defenseCenter = getCenter(defense);
-
-      if (
-        distance(targetCenter, defenseCenter) <=
-        definition.range
-      ) {
+      if (distance(targetCenter, getCenter(defense)) <= profile.range) {
         coveringDefenses++;
       }
     }
@@ -110,29 +147,109 @@ function calculateCoverage(
   return totalScore / targets.length;
 }
 
-// Calculate average distance to the nearest other building.
-function averageNearestDistance(
-  buildings: PlacedBuilding[]
-): number {
+// Mark all building footprints, including walls, as blocked cells and flood
+// fill from the outside edge. A protected target has no reachable walkable
+// tile directly beside its footprint. This is a ground-path heuristic, not a
+// simulation of Wall Breakers, Jump Spells, Root Riders or troop AI.
+function getGroundReachability(base: Base): Uint8Array {
+  const size = base.grid;
+  const cellCount = size * size;
+  const blocked = new Uint8Array(cellCount);
+  const reachable = new Uint8Array(cellCount);
 
+  for (const building of base.buildings) {
+    for (let y = building.y; y < building.y + building.h; y++) {
+      for (let x = building.x; x < building.x + building.w; x++) {
+        if (x >= 0 && y >= 0 && x < size && y < size) {
+          blocked[y * size + x] = 1;
+        }
+      }
+    }
+  }
+
+  const queue = new Int32Array(cellCount);
+  let head = 0;
+  let tail = 0;
+
+  const enqueue = (x: number, y: number) => {
+    const index = y * size + x;
+    if (blocked[index] || reachable[index]) return;
+    reachable[index] = 1;
+    queue[tail++] = index;
+  };
+
+  for (let coordinate = 0; coordinate < size; coordinate++) {
+    enqueue(coordinate, 0);
+    enqueue(coordinate, size - 1);
+    enqueue(0, coordinate);
+    enqueue(size - 1, coordinate);
+  }
+
+  while (head < tail) {
+    const index = queue[head++];
+    const x = index % size;
+    const y = Math.floor(index / size);
+
+    if (x > 0) enqueue(x - 1, y);
+    if (x < size - 1) enqueue(x + 1, y);
+    if (y > 0) enqueue(x, y - 1);
+    if (y < size - 1) enqueue(x, y + 1);
+  }
+
+  return reachable;
+}
+
+function hasReachableAdjacentTile(
+  target: PlacedBuilding,
+  reachable: Uint8Array,
+  gridSize: number
+): boolean {
+  const isReachable = (x: number, y: number) =>
+    x >= 0 &&
+    y >= 0 &&
+    x < gridSize &&
+    y < gridSize &&
+    reachable[y * gridSize + x] === 1;
+
+  for (let x = target.x; x < target.x + target.w; x++) {
+    if (isReachable(x, target.y - 1)) return true;
+    if (isReachable(x, target.y + target.h)) return true;
+  }
+
+  for (let y = target.y; y < target.y + target.h; y++) {
+    if (isReachable(target.x - 1, y)) return true;
+    if (isReachable(target.x + target.w, y)) return true;
+  }
+
+  return false;
+}
+
+function calculateGroundIsolation(
+  targets: PlacedBuilding[],
+  reachable: Uint8Array,
+  gridSize: number
+): number {
+  if (targets.length === 0) return 0;
+
+  const isolatedCount = targets.filter(
+    (target) => !hasReachableAdjacentTile(target, reachable, gridSize)
+  ).length;
+
+  return isolatedCount / targets.length;
+}
+
+function averageNearestDistance(buildings: PlacedBuilding[]): number {
   if (buildings.length < 2) return 0;
 
   let totalDistance = 0;
 
   for (let i = 0; i < buildings.length; i++) {
     const current = getCenter(buildings[i]);
-
     let nearest = Infinity;
 
     for (let j = 0; j < buildings.length; j++) {
       if (i === j) continue;
-
-      const other = getCenter(buildings[j]);
-
-      nearest = Math.min(
-        nearest,
-        distance(current, other)
-      );
+      nearest = Math.min(nearest, distance(current, getCenter(buildings[j])));
     }
 
     totalDistance += nearest;
@@ -141,175 +258,194 @@ function averageNearestDistance(
   return totalDistance / buildings.length;
 }
 
-// Reward a suitable distance between buildings.
 function spacingScore(
   actualDistance: number,
   idealDistance: number,
   tolerance: number
 ): number {
-
-  return clamp(
-    1 - Math.abs(actualDistance - idealDistance) / tolerance
-  );
+  return clamp(1 - Math.abs(actualDistance - idealDistance) / tolerance);
 }
 
-// Calculate how deeply the Town Hall is positioned.
 function calculateTownHallDepth(base: Base): number {
-
   const townHall = base.buildings.find(
     (building) => building.buildingId === "town_hall"
   );
-
   if (!townHall) return 0;
 
-  const left = townHall.x;
-  const top = townHall.y;
-
-  const right = base.grid - (townHall.x + townHall.w);
-  const bottom = base.grid - (townHall.y + townHall.h);
-
   const nearestEdge = Math.min(
-    left,
-    top,
-    right,
-    bottom
+    townHall.x,
+    townHall.y,
+    base.grid - (townHall.x + townHall.w),
+    base.grid - (townHall.y + townHall.h)
   );
 
-  return clamp(
-    nearestEdge / (base.grid / 2 - 2)
-  );
+  return clamp(nearestEdge / (base.grid / 2 - 2));
 }
 
-// Penalize defensive buildings placed directly on the edge.
 function calculateEdgeSafety(
   base: Base,
   defenses: PlacedBuilding[]
 ): number {
-
   if (defenses.length === 0) return 0;
 
-  const edgeBuildings = defenses.filter((building) => {
+  const edgeBuildings = defenses.filter((building) =>
+    building.x <= 1 ||
+    building.y <= 1 ||
+    building.x + building.w >= base.grid - 1 ||
+    building.y + building.h >= base.grid - 1
+  ).length;
 
-    return (
-      building.x <= 1 ||
-      building.y <= 1 ||
-      building.x + building.w >= base.grid - 1 ||
-      building.y + building.h >= base.grid - 1
-    );
-
-  }).length;
-
-  return clamp(
-    1 - edgeBuildings / defenses.length
-  );
+  return clamp(1 - edgeBuildings / defenses.length);
 }
 
-// Main scoring function.
-// Returns a score between 0 and 100.
+// Reward wall pieces that form connected runs rather than isolated dots.
+function calculateWallContinuity(base: Base): number {
+  const walls = base.buildings.filter(
+    (building) => building.category === "wall"
+  );
+  if (walls.length === 0) return 0;
+
+  const occupied = new Set(
+    walls.map((wall) => `${wall.x},${wall.y}`)
+  );
+
+  const connectedWalls = walls.filter((wall) =>
+    occupied.has(`${wall.x - 1},${wall.y}`) ||
+    occupied.has(`${wall.x + 1},${wall.y}`) ||
+    occupied.has(`${wall.x},${wall.y - 1}`) ||
+    occupied.has(`${wall.x},${wall.y + 1}`)
+  ).length;
+
+  return connectedWalls / walls.length;
+}
+
+function calculateDefenseSpread(defenses: PlacedBuilding[]): number {
+  if (defenses.length < 2) return 0;
+
+  const nearestDistance = averageNearestDistance(defenses);
+  return spacingScore(nearestDistance, 8, 10);
+}
+
+// Main score is an explainable heuristic from 0 to 100, not a win probability.
+// It considers ground access, suitable air/ground range coverage, wall runs,
+// spacing, Town Hall depth and incomplete building sets.
 export function scoreBase(
   base: Base,
   missingBuildings = 0,
   totalBuildings = 0
 ): number {
-
   const defenses = base.buildings.filter(
     (building) => building.category === "defense"
   );
-
+  const townHalls = base.buildings.filter(
+    (building) => building.buildingId === "town_hall"
+  );
   const storages = base.buildings.filter(
     (building) => building.category === "storage"
   );
 
-  const townHallProtection = calculateCoverage(
-    base.buildings.filter(
-      (building) => building.buildingId === "town_hall"
-    ),
-    defenses
-  );
+  const coverageDefenses = [...defenses, ...townHalls];
+  const reachable = getGroundReachability(base);
 
-  const storageProtection = calculateCoverage(
+  const storageGroundIsolation = calculateGroundIsolation(
     storages,
-    defenses
+    reachable,
+    base.grid
+  );
+  const townHallGroundIsolation = calculateGroundIsolation(
+    townHalls,
+    reachable,
+    base.grid
   );
 
-  const storageDistance = averageNearestDistance(storages);
+  const storageGroundCoverage = calculateCoverage(
+    storages,
+    coverageDefenses,
+    base,
+    "ground"
+  );
+  const storageAirCoverage = calculateCoverage(
+    storages,
+    coverageDefenses,
+    base,
+    "air"
+  );
+  const townHallGroundCoverage = calculateCoverage(
+    townHalls,
+    coverageDefenses,
+    base,
+    "ground"
+  );
+  const townHallAirCoverage = calculateCoverage(
+    townHalls,
+    coverageDefenses,
+    base,
+    "air"
+  );
 
   const storageSpacing = spacingScore(
-    storageDistance,
+    averageNearestDistance(storages),
     9,
     10
   );
-
-  const defenseDistance = averageNearestDistance(defenses);
-
-  const defenseSpread = spacingScore(
-    defenseDistance,
-    8,
-    10
-  );
-
+  const defenseSpread = calculateDefenseSpread(defenses);
   const townHallDepth = calculateTownHallDepth(base);
+  const edgeSafety = calculateEdgeSafety(base, defenses);
+  const wallContinuity = calculateWallContinuity(base);
 
-  const edgeSafety = calculateEdgeSafety(
-    base,
-    defenses
-  );
-
-  let score = 0;
+  let weightedScore = 0;
 
   switch (base.type) {
-
     case "loot": {
       const weights = SCORE_WEIGHTS.loot;
-
-      score =
-        storageProtection * weights.storageProtection +
+      weightedScore =
+        storageGroundIsolation * weights.storageGroundIsolation +
+        storageGroundCoverage * weights.storageGroundCoverage +
+        storageAirCoverage * weights.storageAirCoverage +
+        wallContinuity * weights.wallContinuity +
         storageSpacing * weights.storageSpacing +
-        townHallProtection * weights.townHallProtection +
+        townHallGroundIsolation * weights.townHallGroundIsolation +
+        townHallAirCoverage * weights.townHallAirCoverage +
         edgeSafety * weights.edgeSafety;
-
       break;
     }
-
     case "war": {
       const weights = SCORE_WEIGHTS.war;
-
-      score =
-        townHallDepth * weights.townHallDepth +
-        townHallProtection * weights.townHallProtection +
+      weightedScore =
+        townHallGroundIsolation * weights.townHallGroundIsolation +
+        townHallGroundCoverage * weights.townHallGroundCoverage +
+        townHallAirCoverage * weights.townHallAirCoverage +
         defenseSpread * weights.defenseSpread +
+        wallContinuity * weights.wallContinuity +
+        townHallDepth * weights.townHallDepth +
         edgeSafety * weights.edgeSafety;
-
       break;
     }
-
     case "balanced": {
       const weights = SCORE_WEIGHTS.balanced;
-
-      score =
-        storageProtection * weights.storageProtection +
-        townHallDepth * weights.townHallDepth +
-        townHallProtection * weights.townHallProtection +
+      weightedScore =
+        storageGroundIsolation * weights.storageGroundIsolation +
+        storageGroundCoverage * weights.storageGroundCoverage +
+        storageAirCoverage * weights.storageAirCoverage +
+        townHallGroundIsolation * weights.townHallGroundIsolation +
+        townHallGroundCoverage * weights.townHallGroundCoverage +
+        townHallAirCoverage * weights.townHallAirCoverage +
         storageSpacing * weights.storageSpacing +
+        townHallDepth * weights.townHallDepth +
+        wallContinuity * weights.wallContinuity +
         edgeSafety * weights.edgeSafety;
-
       break;
     }
   }
 
-  // Penalize missing buildings in an incomplete layout.
   const missingPenalty = totalBuildings > 0
     ? (missingBuildings / totalBuildings) * 50
     : 0;
 
-  return Math.round(
-    clamp(score) * 100 - missingPenalty
-  );
+  return Math.max(0, Math.min(100, Math.round(weightedScore * 100 - missingPenalty)));
 }
 
-
 // Counts expected Home Village buildings from the Town Hall dataset.
-// This is reused after manual edits so the displayed score reflects missing buildings.
 export function getBuildingCompleteness(base: Base): {
   expected: number;
   placed: number;
@@ -328,7 +464,7 @@ export function getBuildingCompleteness(base: Base): {
   };
 }
 
-// Re-score an edited layout while retaining the same strategy weights and missing-building penalty.
+// Re-score an edited layout using the same strategy weights and completeness penalty.
 export function scoreEditedBase(base: Base): number {
   const completeness = getBuildingCompleteness(base);
   return scoreBase(base, completeness.missing, completeness.expected);
