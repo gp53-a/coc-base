@@ -171,3 +171,40 @@ export function moveBuilding(
     ),
   };
 }
+
+
+// Rotate a directional Home Village defense by one supported game increment.
+// Air Sweepers rotate in 45-degree increments; Firespitters rotate in 90-degree increments.
+export function rotateDirectionalBuilding(
+  base: Base,
+  placedBuildingId: string,
+  direction: -1 | 1
+): Base {
+  const target = base.buildings.find((building) => building.id === placedBuildingId);
+  if (!target) {
+    throw new Error("The selected building is no longer in this layout.");
+  }
+
+  const step = target.buildingId === "air_sweeper"
+    ? 45
+    : target.buildingId === "firespitter"
+      ? 90
+      : null;
+
+  if (step === null) {
+    throw new Error(`${target.name} does not have a rotatable facing direction.`);
+  }
+
+  const current = target.rotation ?? 0;
+  const rotation = (((current + direction * step) % 360 + 360) % 360) as
+    | 0 | 45 | 90 | 135 | 180 | 225 | 270 | 315;
+
+  return {
+    ...base,
+    buildings: base.buildings.map((building) =>
+      building.id === placedBuildingId
+        ? { ...building, rotation }
+        : building
+    ),
+  };
+}
