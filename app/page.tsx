@@ -689,7 +689,7 @@ export default function Home() {
                   return (
                     <button
                       key={definition.id}
-                      onClick={() => { setBuildingToPlaceId(definition.id); setSelectedBuildingId(null); setVisibleCategories((current) => current.includes(definition.category) ? current : [...current, definition.category]); setEditError(""); }}
+                      onClick={() => { setBuildingToPlaceId(definition.id); setWallPaintMode(null); setSelectedBuildingId(null); setVisibleCategories((current) => current.includes(definition.category) ? current : [...current, definition.category]); setEditError(""); }}
                       className={`building-row ${buildingToPlaceId === definition.id ? "building-row-selected" : ""}`}
                     >
                       <i style={{ backgroundColor: categories.find((item) => item.id === definition.category)?.color ?? "#aaa" }} />
@@ -721,7 +721,7 @@ export default function Home() {
                 ) : filteredBuildings.length ? filteredBuildings.slice(0, 80).map((building) => (
                   <button
                     key={building.id}
-                    onClick={() => { setSelectedBuildingId(building.id); setBuildingToPlaceId(null); setVisibleCategories((current) => current.includes(building.category) ? current : [...current, building.category]); }}
+                    onClick={() => { setSelectedBuildingId(building.id); setBuildingToPlaceId(null); setWallPaintMode(null); setVisibleCategories((current) => current.includes(building.category) ? current : [...current, building.category]); }}
                     className={`building-row ${selectedBuildingId === building.id ? "building-row-selected" : ""}`}
                   >
                     <i style={{ backgroundColor: categories.find((item) => item.id === building.category)?.color ?? "#aaa" }} />
