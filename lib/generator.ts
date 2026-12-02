@@ -629,8 +629,16 @@ function buildCandidate(
 
 // Generate one best result for each strategy.
 export async function generateBases(
-  th: TownHallLevel
+  th: TownHallLevel,
+  candidatesPerStrategy = CANDIDATES_PER_STRATEGY
 ): Promise<GeneratedBase[]> {
+  if (
+    !Number.isInteger(candidatesPerStrategy) ||
+    candidatesPerStrategy < 1 ||
+    candidatesPerStrategy > CANDIDATES_PER_STRATEGY
+  ) {
+    throw new Error(`Candidate count must be a whole number between 1 and ${CANDIDATES_PER_STRATEGY}.`);
+  }
 
   const results: GeneratedBase[] = [];
 
@@ -640,7 +648,7 @@ export async function generateBases(
 
     for (
       let candidate = 0;
-      candidate < CANDIDATES_PER_STRATEGY;
+      candidate < candidatesPerStrategy;
       candidate++
     ) {
 
