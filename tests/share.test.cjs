@@ -85,7 +85,7 @@ test("share decoder rejects malformed and corrupted tokens", () => {
 
 test("share encoder refuses invalid headings on directional defenses", () => {
   const invalid = base("loot");
-  invalid.buildings[2].rotation = 90;
+  invalid.buildings[2].rotation = 30;
   assert.throws(
     () => encodeSharedStrategySet([invalid, base("war"), base("balanced")], "loot"),
     /invalid facing direction/
