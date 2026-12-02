@@ -16,7 +16,8 @@
     "lib/scoring.ts",
     "lib/validation.ts",
     "data/buildings.json",
-    "lib/savedLayouts.ts"
+    "lib/savedLayouts.ts",
+    "lib/share.ts"
   ],
   "exclude": [
     "node_modules",
