@@ -17,8 +17,8 @@
       "TH18",
       "TH19"
     ],
-    "dataset_version": "1.1",
-    "reference_update": "The Clash of Titans Update (Town Hall 19, November 16, 2026); Guardian Shrine footprint verified from client build 19.32.5 (November 27, 2026).",
+    "dataset_version": "1.2",
+    "reference_update": "Catalog audit against The Clash of Titans TH19 release notes and current Crafted Defenses guidance (December 2, 2026); Guardian Shrine and Squad Barracks footprints checked against client build 19.32.5 (November 27, 2026).",
     "merge_accounting_convention": "Counts reflect the maximum fully merged configuration at each Town Hall level. Consumed component buildings are subtracted when their merged replacements are built; pre-merge counts are documented in specialNotes."
   },
   "buildings": [
@@ -732,9 +732,9 @@
         "TH19": 2
       },
       "specialNotes": [
-        "Dark Elixir signature defense unlocked at TH19; does not actively attack troops (range set to null).",
-        "Wakes up when an enemy unit enters within 11 tiles (1-second spin-up) and retaliates against every direct hit (melee, projectile, or splash) regardless of attacker distance, dealing 6% (lv1) or 9% (lv2) of the attacker's max HP.",
-        "Immune to Freeze Spells; spells and Hero Equipment abilities do not trigger spikes; the destroying hit does not trigger a spike."
+        "Dark Elixir signature defense unlocked at TH19; it does not actively attack troops (range set to null).",
+        "Wakes when an enemy troop comes within 11 tiles, after a 1-second spin-up. Melee hits, projectiles, and splash trigger spikes that deal 6% (level 1) or 9% (level 2) of the attacker's maximum hitpoints.",
+        "Freeze has no effect. Spells and Hero Equipment abilities do not trigger spikes, and the hit that destroys the tower does not trigger a spike."
       ],
       "sources": [
         "[https://supercell.com/en/games/clashofclans/blog/release-notes/the-clash-of-titans-update-is-rolling-out/](https://supercell.com/en/games/clashofclans/blog/release-notes/the-clash-of-titans-update-is-rolling-out/)",
@@ -766,7 +766,7 @@
       },
       "specialNotes": [
         "Merged defense unlocked at TH19: each permanently consumes 1 level-21 Archer Tower and 1 level-7 Scattershot.",
-        "Fires rockets at 10-tile range with no minimum-range blind spot, splashing in a 90-degree cone up to 5 tiles behind the primary target."
+        "Fires rockets at 10-tile range. Rockets splash on impact and spray sparks behind the target, hitting both ground and air units. The Clash of Titans release notes list 483/501 rocket damage and spark spray up to 365/385."
       ],
       "sources": [
         "[https://supercell.com/en/games/clashofclans/blog/release-notes/the-clash-of-titans-update-is-rolling-out/](https://supercell.com/en/games/clashofclans/blog/release-notes/the-clash-of-titans-update-is-rolling-out/)",
@@ -797,13 +797,14 @@
         "TH19": 1
       },
       "specialNotes": [
-        "Opened to TH11+ starting August 1, 2026 (Crafting Phase 4); houses one selectable seasonal Crafted Defense.",
-        "Attack range and exact mechanics vary by active seasonal Crafted Defense (e.g., Phase 4: Hot Candle, Hero Hunter, Cake-A-Pult, all targeting ground and air; range set to null as it is not fixed)."
+        "Available to Home Village players from TH11 during Crafting Phase 4, which began August 1, 2026; one station hosts one selected Crafted Defense at a time.",
+        "Phase 4 options are Hot Candle, Hero Hunter, and Cake-A-Pult. Hot Candle and Hero Hunter can target ground and air; Cake-A-Pult targets ground only.",
+        "The targets field records the union of possible target modes across selectable defenses. Attack range and mechanics vary by the selected Crafted Defense, so no single range is stored."
       ],
       "sources": [
-        "[https://clash-of-clans.1337wiki.com/town-hall/](https://clash-of-clans.1337wiki.com/town-hall/)",
-        "[https://clash-of-clans.1337wiki.com/defensive-buildings/](https://clash-of-clans.1337wiki.com/defensive-buildings/)",
-        "[https://clashofclans.fandom.com/wiki/Bomb_Hive](https://clashofclans.fandom.com/wiki/Bomb_Hive)"
+        "https://supercell.com/en/games/clashofclans/blog/news/the-awesome-quest-is-here/",
+        "https://sc-clashofclans.zendesk.com/hc/en-us/articles/49529139405595-Crafted-Defenses",
+        "https://clash-of-clans.1337wiki.com/crafting-station/"
       ]
     },
     {
@@ -1393,11 +1394,12 @@
         "TH19": 1
       },
       "specialNotes": [
-        "Introduced in the November 2026 Clash of Titans (TH19) update; unlocks at TH8 with 12 levels (1 per Town Hall from TH8 through TH19)."
+        "Introduced in the November 2026 Clash of Titans update; unlocks at TH8. It has 12 levels, gaining one maximum level per Town Hall from TH8 through TH19."
       ],
       "sources": [
-        "[https://clashofclans.fandom.com/wiki/Squad_Barracks](https://clashofclans.fandom.com/wiki/Squad_Barracks)",
-        "[https://www.clash.ninja/guides/what-are-squads](https://www.clash.ninja/guides/what-are-squads)"
+        "https://supercell.com/en/games/clashofclans/blog/release-notes/the-clash-of-titans-update-is-rolling-out/",
+        "https://support.supercell.com/clash-of-clans/en/articles/whats-new-cc-nov26.html",
+        "https://goblinsfarm.com/wiki/buildings/squad-barracks.html"
       ]
     },
     {
