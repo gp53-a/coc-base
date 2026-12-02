@@ -90,6 +90,26 @@ async function renderBasePng(base: GeneratedBase): Promise<Uint8Array> {
       const label = building.name.length > 13 ? building.name.slice(0, 12) + "…" : building.name;
       context.fillText(label, x + width / 2, y + height / 2, width - 4);
     }
+
+    if (building.buildingId === "air_sweeper" || building.buildingId === "firespitter") {
+      const direction = (building.rotation ?? 0) * Math.PI / 180;
+      const arrowLength = Math.max(5, Math.min(width, height) * 0.38);
+      context.save();
+      context.translate(x + width / 2, y + height / 2);
+      context.rotate(direction);
+      context.strokeStyle = "#fff5d9";
+      context.lineWidth = 1.8;
+      context.lineCap = "round";
+      context.lineJoin = "round";
+      context.beginPath();
+      context.moveTo(0, arrowLength * 0.48);
+      context.lineTo(0, -arrowLength * 0.42);
+      context.moveTo(-arrowLength * 0.22, -arrowLength * 0.12);
+      context.lineTo(0, -arrowLength * 0.42);
+      context.lineTo(arrowLength * 0.22, -arrowLength * 0.12);
+      context.stroke();
+      context.restore();
+    }
   }
 
   context.strokeStyle = "rgba(227, 211, 171, .8)";
@@ -178,7 +198,7 @@ function wallPlacementRows(base: GeneratedBase): Array<Array<string | number>> {
   for (const run of runs) {
     rowsOut.push([
       STRATEGY_NAMES[base.type], base.th, `Wall run (${run.orientation})`, "wall_run",
-      run.x, run.y, run.length, 1, 1, "wall",
+      run.x, run.y, run.length, 1, 1, "wall", "",
       run.orientation === "horizontal"
         ? `Place ${run.length} wall pieces from left to right, starting at (${run.x}, ${run.y}).`
         : `Place ${run.length} wall pieces from top to bottom, starting at (${run.x}, ${run.y}).`,
@@ -189,7 +209,7 @@ function wallPlacementRows(base: GeneratedBase): Array<Array<string | number>> {
     if (used.has(`${wall.x},${wall.y}`)) continue;
     rowsOut.push([
       STRATEGY_NAMES[base.type], base.th, "Wall piece", "wall_piece",
-      wall.x, wall.y, 1, 1, 1, "wall", "Place one wall piece at this coordinate.",
+      wall.x, wall.y, 1, 1, 1, "wall", "", "Place one wall piece at this coordinate.",
     ]);
   }
   return rowsOut;
@@ -198,7 +218,7 @@ function wallPlacementRows(base: GeneratedBase): Array<Array<string | number>> {
 function createCoordinateCsv(bases: GeneratedBase[]): string {
   const rows: Array<Array<string | number>> = [[
     "Strategy", "Town Hall", "Item", "Item type", "Start X", "Start Y",
-    "Length (tiles)", "Width (tiles)", "Height (tiles)", "Category", "Placement notes",
+    "Length (tiles)", "Width (tiles)", "Height (tiles)", "Category", "Facing (degrees)", "Placement notes",
   ]];
 
   for (const base of bases) {
@@ -211,7 +231,8 @@ function createCoordinateCsv(bases: GeneratedBase[]): string {
       rows.push([
         STRATEGY_NAMES[base.type], base.th, building.name, "building",
         building.x, building.y, 1, building.w, building.h, building.category,
-        `Place the top-left corner at (${building.x}, ${building.y}); footprint ${building.w}×${building.h} tiles.`,
+        building.rotation ?? "",
+        `Place the top-left corner at (${building.x}, ${building.y}); footprint ${building.w}×${building.h} tiles.${building.rotation === undefined ? "" : ` Facing: ${building.rotation}° clockwise from north.`}`,
       ]);
     }
     rows.push(...wallPlacementRows(base));
@@ -362,7 +383,8 @@ export async function downloadExportPack(bases: GeneratedBase[]): Promise<void> 
     "",
     "FILES",
     "- clash-lab-export.json: all three layouts in one JSON backup. Use Import JSON in Clash Lab to reopen it.",
-    "- building-coordinate-sheet.csv: building positions and grouped wall runs for all three strategies.",
+    "- building-coordinate-sheet.csv: building positions, grouped wall runs and directional defense headings for all three strategies.",
+    "- Direction headings are compass degrees: 0° north, increasing clockwise.",
     "- Each strategy folder contains a PNG preview and its individual JSON layout.",
     "",
     "HOW TO READ THE COORDINATES",

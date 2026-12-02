@@ -31,6 +31,17 @@ function base(type, th = "TH13") {
         w: 3,
         h: 3,
       },
+      {
+        id: `sweeper-${type}`,
+        buildingId: "air_sweeper",
+        name: "Air Sweeper",
+        category: "defense",
+        x: 12,
+        y: 9,
+        w: 2,
+        h: 2,
+        rotation: 135,
+      },
     ],
     score: 70,
     warnings: [],
@@ -50,6 +61,9 @@ test("share payload is URL-safe and round-trips all three strategy layouts", () 
   assert.equal(decoded.l.length, 3);
   assert.deepEqual(decoded.l.map((layout) => layout[1]), ["loot", "war", "balanced"]);
   assert.deepEqual(decoded.l[0][3][1], ["cannon", 8, 9, 3, 3]);
+  assert.deepEqual(decoded.l[0][3][2], ["air_sweeper", 12, 9, 2, 2, 135]);
+  assert.equal(decoded.l[0][3][0].length, 5, "Legacy non-directional entries keep their five-field format");
+  assert.equal(decoded.l[0][3][1].length, 5, "Non-directional buildings do not need a heading");
 });
 
 test("share payload rejects incomplete or duplicate strategy sets", () => {
@@ -66,4 +80,14 @@ test("share payload rejects incomplete or duplicate strategy sets", () => {
 test("share decoder rejects malformed and corrupted tokens", () => {
   assert.throws(() => decodeSharedStrategySet("not a token"), /invalid data/);
   assert.throws(() => decodeSharedStrategySet("bm90LWpzb24"), /invalid or corrupted data/);
+});
+
+
+test("share encoder refuses invalid headings on directional defenses", () => {
+  const invalid = base("loot");
+  invalid.buildings[2].rotation = 30;
+  assert.throws(
+    () => encodeSharedStrategySet([invalid, base("war"), base("balanced")], "loot"),
+    /invalid facing direction/
+  );
 });

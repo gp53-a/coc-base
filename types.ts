@@ -75,6 +75,9 @@ export type BaseType =
   | "loot"
   | "war"
   | "balanced";
+// Building facing direction. Zero degrees points north and values increase clockwise.
+export type BuildingRotation = 0 | 45 | 90 | 135 | 180 | 225 | 270 | 315;
+
 // An individual building placed on the grid.
 export interface PlacedBuilding {
   id: string;
@@ -86,6 +89,7 @@ export interface PlacedBuilding {
   y: number;
   w: number;
   h: number;
+  rotation?: BuildingRotation;
 }
 
 // Complete base layout.

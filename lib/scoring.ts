@@ -13,19 +13,22 @@ const SCORE_WEIGHTS = {
   loot: {
     storageGroundIsolation: 0.20,
     storageGroundCoverage: 0.15,
-    storageAirCoverage: 0.20,
+    storageAirCoverage: 0.15,
+    storageAirSweeperSupport: 0.05,
     storageAttackPath: 0.10,
     trapPositioning: 0.06,
     wallContinuity: 0.07,
     storageSpacing: 0.07,
     townHallGroundIsolation: 0.08,
-    townHallAirCoverage: 0.05,
+    townHallAirCoverage: 0.04,
+    townHallAirSweeperSupport: 0.01,
     edgeSafety: 0.02,
   },
   war: {
     townHallGroundIsolation: 0.23,
     townHallGroundCoverage: 0.16,
-    townHallAirCoverage: 0.20,
+    townHallAirCoverage: 0.15,
+    townHallAirSweeperSupport: 0.05,
     townHallAttackPath: 0.10,
     trapPositioning: 0.06,
     defenseSpread: 0.09,
@@ -36,11 +39,13 @@ const SCORE_WEIGHTS = {
   balanced: {
     storageGroundIsolation: 0.16,
     storageGroundCoverage: 0.11,
-    storageAirCoverage: 0.16,
+    storageAirCoverage: 0.12,
+    storageAirSweeperSupport: 0.04,
     storageAttackPath: 0.05,
     townHallGroundIsolation: 0.12,
     townHallGroundCoverage: 0.09,
-    townHallAirCoverage: 0.11,
+    townHallAirCoverage: 0.08,
+    townHallAirSweeperSupport: 0.03,
     townHallAttackPath: 0.05,
     trapPositioning: 0.06,
     storageSpacing: 0.03,
@@ -66,6 +71,8 @@ interface Point {
 interface DefenseProfile {
   range: number;
   targets: "ground" | "air" | "both";
+  direction?: number;
+  arcWidth?: number;
 }
 
 function getCenter(building: PlacedBuilding): Point {
@@ -83,15 +90,22 @@ function clamp(value: number): number {
   return Math.max(0, Math.min(1, value));
 }
 
-// Use only defenses with known, non-directional range profiles.
-// Firespitter is deliberately excluded until building rotation is represented
-// in the layout model. Spiky Tower is reactive, not a ranged attacker.
-// Crafting Station has phase-dependent defenses and no fixed range in the dataset.
+// Air Sweepers push air troops without dealing damage and are scored separately
+// as directional support. Firespitters are damage defenses with a directional arc.
 function getDefenseProfile(
   building: PlacedBuilding,
   base: Base
 ): DefenseProfile | null {
-  if (building.buildingId === "firespitter") return null;
+  if (building.buildingId === "air_sweeper") return null;
+
+  if (building.buildingId === "firespitter") {
+    return {
+      range: 16,
+      targets: "both",
+      direction: building.rotation ?? 0,
+      arcWidth: 150,
+    };
+  }
 
   // Town Hall weapons existed at TH12-TH16. The TH17 range is unverified,
   // while TH18-TH19 use different defensive mechanics.
@@ -112,6 +126,60 @@ function getDefenseProfile(
     range: definition.range,
     targets: definition.targets,
   };
+}
+
+// Compass bearings: 0° north, increasing clockwise. The returned result is
+// a geometric firing-arc check, not a simulation of troop movement or targeting.
+export function isWithinFiringArc(
+  origin: Point,
+  target: Point,
+  directionDegrees: number,
+  arcWidthDegrees: number
+): boolean {
+  if (
+    !Number.isFinite(directionDegrees) ||
+    !Number.isFinite(arcWidthDegrees) ||
+    arcWidthDegrees < 0
+  ) return false;
+
+  const dx = target.x - origin.x;
+  const dy = target.y - origin.y;
+  if (dx === 0 && dy === 0) return true;
+  if (arcWidthDegrees >= 360) return true;
+
+  const bearing = (Math.atan2(dx, -dy) * 180 / Math.PI + 360) % 360;
+  const direction = ((directionDegrees % 360) + 360) % 360;
+  const difference = Math.abs(bearing - direction);
+  return Math.min(difference, 360 - difference) <= arcWidthDegrees / 2;
+}
+
+// Estimates whether an Air Sweeper is close enough to protect an important
+// target and faces outward from that target toward the side an attacker would
+// approach from. Pushback is not damage; this 90-degree geometric check does
+// not simulate actual troop paths or battle targeting.
+export function calculateAirSweeperSupport(
+  targets: PlacedBuilding[],
+  defenses: PlacedBuilding[]
+): number {
+  const sweepers = defenses.filter((building) => building.buildingId === "air_sweeper");
+  if (targets.length === 0 || sweepers.length === 0) return 0;
+
+  let coveredTargets = 0;
+  for (const target of targets) {
+    const targetCenter = getCenter(target);
+    const covered = sweepers.some((sweeper) => {
+      const center = getCenter(sweeper);
+      const range = distance(targetCenter, center);
+      const approachSide = {
+        x: center.x + (center.x - targetCenter.x),
+        y: center.y + (center.y - targetCenter.y),
+      };
+      return range >= 1 && range <= 15 &&
+        isWithinFiringArc(center, approachSide, sweeper.rotation ?? 0, 90);
+    });
+    if (covered) coveredTargets++;
+  }
+  return coveredTargets / targets.length;
 }
 
 function canTargetMode(
@@ -143,9 +211,19 @@ function calculateCoverage(
       const profile = getDefenseProfile(defense, base);
       if (!profile || !canTargetMode(profile, mode)) continue;
 
-      if (distance(targetCenter, getCenter(defense)) <= profile.range) {
-        coveringDefenses++;
-      }
+      const defenseCenter = getCenter(defense);
+      if (distance(targetCenter, defenseCenter) > profile.range) continue;
+      if (
+        profile.direction !== undefined &&
+        profile.arcWidth !== undefined &&
+        !isWithinFiringArc(
+          defenseCenter,
+          targetCenter,
+          profile.direction,
+          profile.arcWidth
+        )
+      ) continue;
+      coveringDefenses++;
     }
 
     totalScore += clamp(coveringDefenses / 4);
@@ -613,6 +691,9 @@ export function scoreBase(
     "air"
   );
 
+  const storageAirSweeperSupport = calculateAirSweeperSupport(storages, coverageDefenses);
+  const townHallAirSweeperSupport = calculateAirSweeperSupport(townHalls, coverageDefenses);
+
   const storageSpacing = spacingScore(
     averageNearestDistance(storages),
     9,
@@ -644,12 +725,14 @@ export function scoreBase(
         storageGroundIsolation * weights.storageGroundIsolation +
         storageGroundCoverage * weights.storageGroundCoverage +
         storageAirCoverage * weights.storageAirCoverage +
+        storageAirSweeperSupport * weights.storageAirSweeperSupport +
         storageAttackPath * weights.storageAttackPath +
         trapPositioning * weights.trapPositioning +
         wallContinuity * weights.wallContinuity +
         storageSpacing * weights.storageSpacing +
         townHallGroundIsolation * weights.townHallGroundIsolation +
         townHallAirCoverage * weights.townHallAirCoverage +
+        townHallAirSweeperSupport * weights.townHallAirSweeperSupport +
         edgeSafety * weights.edgeSafety;
       break;
     }
@@ -659,6 +742,7 @@ export function scoreBase(
         townHallGroundIsolation * weights.townHallGroundIsolation +
         townHallGroundCoverage * weights.townHallGroundCoverage +
         townHallAirCoverage * weights.townHallAirCoverage +
+        townHallAirSweeperSupport * weights.townHallAirSweeperSupport +
         townHallAttackPath * weights.townHallAttackPath +
         trapPositioning * weights.trapPositioning +
         defenseSpread * weights.defenseSpread +
@@ -673,10 +757,12 @@ export function scoreBase(
         storageGroundIsolation * weights.storageGroundIsolation +
         storageGroundCoverage * weights.storageGroundCoverage +
         storageAirCoverage * weights.storageAirCoverage +
+        storageAirSweeperSupport * weights.storageAirSweeperSupport +
         storageAttackPath * weights.storageAttackPath +
         townHallGroundIsolation * weights.townHallGroundIsolation +
         townHallGroundCoverage * weights.townHallGroundCoverage +
         townHallAirCoverage * weights.townHallAirCoverage +
+        townHallAirSweeperSupport * weights.townHallAirSweeperSupport +
         townHallAttackPath * weights.townHallAttackPath +
         trapPositioning * weights.trapPositioning +
         storageSpacing * weights.storageSpacing +

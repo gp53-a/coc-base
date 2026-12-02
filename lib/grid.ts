@@ -102,6 +102,7 @@ export function placeBuilding(
     y,
     w: building.width!,
     h: building.height!,
+    ...(building.id === "air_sweeper" || building.id === "firespitter" ? { rotation: 0 as const } : {}),
   };
 
   // Return a new base without mutating the original.
@@ -168,6 +169,44 @@ export function moveBuilding(
     ...base,
     buildings: base.buildings.map((building) =>
       building.id === placedBuildingId ? { ...building, x, y } : building
+    ),
+  };
+}
+
+
+// Rotate an Air Sweeper or Firespitter by one supported in-game increment.
+// Air Sweepers use 45-degree steps; Firespitters use 90-degree steps.
+export function rotateDirectionalBuilding(
+  base: Base,
+  placedBuildingId: string,
+  direction: -1 | 1
+): Base {
+  const target = base.buildings.find((building) => building.id === placedBuildingId);
+  if (!target) {
+    throw new Error("The selected building is no longer in this layout.");
+  }
+
+  const step = target.buildingId === "air_sweeper"
+    ? 45
+    : target.buildingId === "firespitter"
+      ? 90
+      : null;
+
+  if (step === null) {
+    throw new Error(`${target.name} does not have a rotatable facing direction.`);
+  }
+
+  const current = target.rotation ?? 0;
+  if (!Number.isInteger(current) || current < 0 || current >= 360 || current % step !== 0) {
+    throw new Error(`${target.name} has an invalid saved facing direction.`);
+  }
+  const rotation = (((current + direction * step) % 360 + 360) % 360) as
+    | 0 | 45 | 90 | 135 | 180 | 225 | 270 | 315;
+
+  return {
+    ...base,
+    buildings: base.buildings.map((building) =>
+      building.id === placedBuildingId ? { ...building, rotation } : building
     ),
   };
 }

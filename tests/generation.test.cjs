@@ -3,10 +3,12 @@ const assert = require("node:assert/strict");
 
 const rawDataset = require("../data/buildings.json");
 const { generateBases } = require("../.test-dist/lib/generator.js");
-const { validateGeneratedBases } = require("../.test-dist/lib/validation.js");
+const { validateBase, validateGeneratedBases } = require("../.test-dist/lib/validation.js");
 const {
   getBuildingCompleteness,
   calculateAttackPathPressure,
+  isWithinFiringArc,
+  calculateAirSweeperSupport,
 } = require("../.test-dist/lib/scoring.js");
 
 const TOWN_HALL_LEVELS = [
@@ -89,6 +91,80 @@ test("attack-path pressure counts the minimum wall breaches from the outer edge"
   assert.equal(openPressure, 0, "An open layout has no wall breaches to make");
 });
 
+test("base validation accepts supported headings and rejects invalid directional increments", () => {
+  const townHall = {
+    id: "town-hall",
+    buildingId: "town_hall",
+    name: "Town Hall",
+    category: "other",
+    x: 20,
+    y: 20,
+    w: 4,
+    h: 4,
+  };
+  const sweeper = {
+    id: "sweeper",
+    buildingId: "air_sweeper",
+    name: "Air Sweeper",
+    category: "defense",
+    x: 4,
+    y: 4,
+    w: 2,
+    h: 2,
+    rotation: 45,
+  };
+  const base = { th: "TH17", type: "war", grid: 44, buildings: [townHall, sweeper] };
+  assert.deepEqual(validateBase(base), []);
+  assert.ok(validateBase({
+    ...base,
+    buildings: [{ ...townHall }, { ...sweeper, rotation: 30 }],
+  }).some((issue) => /invalid facing direction/.test(issue)));
+  assert.ok(validateBase({
+    ...base,
+    buildings: [{ ...townHall }, { ...sweeper, buildingId: "cannon", rotation: 45 }],
+  }).some((issue) => /invalid facing direction/.test(issue)));
+});
+
+test("Firespitter firing arcs use compass bearings and wrap across north", () => {
+  const north = { x: 0, y: -10 };
+  assert.equal(isWithinFiringArc({ x: 0, y: 0 }, north, 0, 150), true);
+  assert.equal(isWithinFiringArc({ x: 0, y: 0 }, { x: 10, y: 0 }, 90, 150), true);
+  assert.equal(isWithinFiringArc({ x: 0, y: 0 }, { x: 0, y: 10 }, 0, 150), false);
+  assert.equal(isWithinFiringArc({ x: 0, y: 0 }, { x: 10, y: 0 }, 90, 60), true);
+  assert.equal(isWithinFiringArc({ x: 0, y: 0 }, { x: -10, y: 0 }, 90, 60), false);
+  assert.equal(isWithinFiringArc({ x: 0, y: 0 }, { x: 0, y: -10 }, 350, 40), true);
+});
+
+test("Air Sweeper support depends on facing direction and never counts as damage", () => {
+  const target = {
+    id: "storage-1",
+    buildingId: "gold_storage",
+    name: "Gold Storage",
+    category: "storage",
+    x: 10,
+    y: 20,
+    w: 1,
+    h: 1,
+  };
+  const northFacingSweeper = {
+    id: "sweeper-1",
+    buildingId: "air_sweeper",
+    name: "Air Sweeper",
+    category: "defense",
+    x: 10,
+    y: 10,
+    w: 2,
+    h: 2,
+    rotation: 0,
+  };
+  assert.equal(calculateAirSweeperSupport([target], [northFacingSweeper]), 1);
+  assert.equal(
+    calculateAirSweeperSupport([target], [{ ...northFacingSweeper, rotation: 180 }]),
+    0
+  );
+  assert.equal(calculateAirSweeperSupport([], [northFacingSweeper]), 0);
+});
+
 test("TH19 Guardian Shrine has its documented footprint", () => {
   const shrine = rawDataset.buildings.find((building) => building.id === "guardian_shrine");
   assert.ok(shrine, "Guardian Shrine must exist in the Home Village catalog");
@@ -136,6 +212,21 @@ for (const townHall of TOWN_HALL_LEVELS) {
         Number.isFinite(base.score) && base.score >= 0 && base.score <= 100,
         `${townHall} ${base.type} score must be between 0 and 100`
       );
+
+      const placedSweepers = base.buildings.filter((building) => building.buildingId === "air_sweeper");
+      for (const sweeper of placedSweepers) {
+        assert.ok(
+          Number.isInteger(sweeper.rotation) && sweeper.rotation >= 0 && sweeper.rotation < 360 && sweeper.rotation % 45 === 0,
+          `${townHall} ${base.type} Air Sweeper must have a valid 45-degree facing direction`
+        );
+      }
+      const placedFirespitters = base.buildings.filter((building) => building.buildingId === "firespitter");
+      for (const firespitter of placedFirespitters) {
+        assert.ok(
+          Number.isInteger(firespitter.rotation) && firespitter.rotation >= 0 && firespitter.rotation < 360 && firespitter.rotation % 90 === 0,
+          `${townHall} ${base.type} Firespitter must have a valid 90-degree facing direction`
+        );
+      }
 
       const placedTraps = base.buildings.filter((building) => building.category === "trap");
       assert.ok(placedTraps.length > 0, `${townHall} ${base.type} should place its traps`);

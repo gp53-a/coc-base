@@ -6,6 +6,7 @@ const {
   canPlace,
   moveBuilding,
   placeBuilding,
+  rotateDirectionalBuilding,
   removeBuilding,
 } = require("../.test-dist/lib/grid.js");
 
@@ -80,4 +81,67 @@ test("wall paint rejects occupied tiles and tiles outside the grid", () => {
   assert.throws(() => placeBuilding(base, wall, 6, 6), /Cannot place Wall/);
   assert.equal(canPlace(base, wall, 44, 0), false);
   assert.throws(() => placeBuilding(base, wall, 44, 0), /Cannot place Wall/);
+});
+
+
+test("Air Sweeper rotates in 45-degree steps and wraps without mutating the prior layout", () => {
+  const base = {
+    ...emptyBase(),
+    buildings: [{
+      id: "sweeper-1",
+      buildingId: "air_sweeper",
+      name: "Air Sweeper",
+      category: "defense",
+      x: 8,
+      y: 8,
+      w: 2,
+      h: 2,
+      rotation: 315,
+    }],
+  };
+
+  const rotated = rotateDirectionalBuilding(base, "sweeper-1", 1);
+  assert.equal(rotated.buildings[0].rotation, 0);
+  assert.equal(base.buildings[0].rotation, 315);
+
+  const reversed = rotateDirectionalBuilding(rotated, "sweeper-1", -1);
+  assert.equal(reversed.buildings[0].rotation, 315);
+});
+
+test("Firespitter rotates in 90-degree steps and rejects non-directional buildings", () => {
+  const base = {
+    ...emptyBase(),
+    buildings: [{
+      id: "firespitter-1",
+      buildingId: "firespitter",
+      name: "Firespitter",
+      category: "defense",
+      x: 8,
+      y: 8,
+      w: 3,
+      h: 3,
+    }],
+  };
+
+  let rotated = rotateDirectionalBuilding(base, "firespitter-1", 1);
+  assert.equal(rotated.buildings[0].rotation, 90);
+  rotated = rotateDirectionalBuilding(rotated, "firespitter-1", 1);
+  assert.equal(rotated.buildings[0].rotation, 180);
+  rotated = rotateDirectionalBuilding(rotated, "firespitter-1", -1);
+  assert.equal(rotated.buildings[0].rotation, 90);
+
+  const cannonBase = {
+    ...emptyBase(),
+    buildings: [{
+      id: "cannon-1",
+      buildingId: "cannon",
+      name: "Cannon",
+      category: "defense",
+      x: 8,
+      y: 8,
+      w: 3,
+      h: 3,
+    }],
+  };
+  assert.throws(() => rotateDirectionalBuilding(cannonBase, "cannon-1", 1), /does not have a rotatable facing direction/);
 });

@@ -82,6 +82,23 @@ export function validateBase(base: Base): string[] {
       issues.push(`${building.name} does not match its dataset footprint.`);
     }
 
+    if (building.rotation !== undefined) {
+      const rotationStep = building.buildingId === "air_sweeper"
+        ? 45
+        : building.buildingId === "firespitter"
+          ? 90
+          : null;
+      if (
+        rotationStep === null ||
+        !Number.isInteger(building.rotation) ||
+        building.rotation < 0 ||
+        building.rotation >= 360 ||
+        building.rotation % rotationStep !== 0
+      ) {
+        issues.push(`${building.name} has an invalid facing direction.`);
+      }
+    }
+
     validBuildings.push(building);
   }
 
