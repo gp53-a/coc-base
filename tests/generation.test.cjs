@@ -3,7 +3,7 @@ const assert = require("node:assert/strict");
 
 const rawDataset = require("../data/buildings.json");
 const { generateBases } = require("../.test-dist/lib/generator.js");
-const { validateGeneratedBases } = require("../.test-dist/lib/validation.js");
+const { validateBase, validateGeneratedBases } = require("../.test-dist/lib/validation.js");
 const {
   getBuildingCompleteness,
   calculateAttackPathPressure,
@@ -89,6 +89,40 @@ test("attack-path pressure counts the minimum wall breaches from the outer edge"
 
   assert.equal(protectedPressure, 0.5, "Two closed wall rings require two breaches");
   assert.equal(openPressure, 0, "An open layout has no wall breaches to make");
+});
+
+test("base validation accepts supported headings and rejects invalid directional increments", () => {
+  const townHall = {
+    id: "town-hall",
+    buildingId: "town_hall",
+    name: "Town Hall",
+    category: "other",
+    x: 20,
+    y: 20,
+    w: 4,
+    h: 4,
+  };
+  const sweeper = {
+    id: "sweeper",
+    buildingId: "air_sweeper",
+    name: "Air Sweeper",
+    category: "defense",
+    x: 4,
+    y: 4,
+    w: 2,
+    h: 2,
+    rotation: 45,
+  };
+  const base = { th: "TH17", type: "war", grid: 44, buildings: [townHall, sweeper] };
+  assert.deepEqual(validateBase(base), []);
+  assert.ok(validateBase({
+    ...base,
+    buildings: [{ ...townHall }, { ...sweeper, rotation: 90 }],
+  }).some((issue) => /invalid facing direction/.test(issue)));
+  assert.ok(validateBase({
+    ...base,
+    buildings: [{ ...townHall }, { ...sweeper, buildingId: "cannon", rotation: 45 }],
+  }).some((issue) => /invalid facing direction/.test(issue)));
 });
 
 test("Firespitter firing arcs use compass bearings and wrap across north", () => {
