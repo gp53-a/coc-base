@@ -142,7 +142,7 @@ test("Air Sweeper support depends on facing direction and never counts as damage
     name: "Gold Storage",
     category: "storage",
     x: 10,
-    y: 0,
+    y: 20,
     w: 1,
     h: 1,
   };
