@@ -378,8 +378,9 @@ function addBuilding(
   });
 }
 
-// Aim Air Sweepers and Firespitters at the weighted centre of the final strategic core.
- // Zero degrees points north; headings increase clockwise.
+// Firespitters aim toward the weighted strategic core. Air Sweepers face
+// outward toward the nearest attacker approach side so their gust pushes troops back.
+// Zero degrees points north; headings increase clockwise.
 function getDirectionalRotation(
   base: Base,
   building: PlacedBuilding,
@@ -413,8 +414,9 @@ function getDirectionalRotation(
   const targetY = weightedY / totalWeight;
   const sourceX = building.x + building.w / 2;
   const sourceY = building.y + building.h / 2;
-  const dx = targetX - sourceX;
-  const dy = targetY - sourceY;
+  const pointsOutward = building.buildingId === "air_sweeper";
+  const dx = pointsOutward ? sourceX - targetX : targetX - sourceX;
+  const dy = pointsOutward ? sourceY - targetY : targetY - sourceY;
   if (dx === 0 && dy === 0) return 0;
 
   const degrees = (Math.atan2(dx, -dy) * 180 / Math.PI + 360) % 360;
