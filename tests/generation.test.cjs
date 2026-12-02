@@ -91,6 +91,26 @@ test("attack-path pressure counts the minimum wall breaches from the outer edge"
   assert.equal(openPressure, 0, "An open layout has no wall breaches to make");
 });
 
+test("base validation rejects Town Hall defender modes outside TH19", () => {
+  const townHall = {
+    id: "town-hall",
+    buildingId: "town_hall",
+    name: "Town Hall",
+    category: "other",
+    x: 20,
+    y: 20,
+    w: 4,
+    h: 4,
+  };
+  const base = { th: "TH13", type: "loot", grid: 44, buildings: [townHall] };
+  assert.deepEqual(validateBase(base), []);
+  assert.ok(validateBase({ ...base, townHallDefender: "wizard" })
+    .some((issue) => /only available at TH19/.test(issue)));
+  assert.deepEqual(validateBase({ ...base, th: "TH19" }), []);
+  assert.ok(validateBase({ ...base, th: "TH19", townHallDefender: "dragon" })
+    .some((issue) => /unsupported Town Hall defender/.test(issue)));
+});
+
 test("base validation accepts supported headings and rejects invalid directional increments", () => {
   const townHall = {
     id: "town-hall",
