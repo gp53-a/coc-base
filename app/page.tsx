@@ -130,6 +130,10 @@ export default function Home() {
   const [searchTerm, setSearchTerm] = useState("");
   const [catalogSearch, setCatalogSearch] = useState("");
   const [buildingToPlaceId, setBuildingToPlaceId] = useState<string | null>(null);
+  const [wallPaintMode, setWallPaintMode] = useState<"paint" | "erase" | null>(null);
+  const wallStrokeBaseRef = useRef<GeneratedBase | null>(null);
+  const wallStrokeVisitedRef = useRef<Set<string>>(new Set());
+  const wallStrokeHistoryRef = useRef(false);
   const [editX, setEditX] = useState("");
   const [editY, setEditY] = useState("");
   const [editError, setEditError] = useState("");
@@ -260,7 +264,7 @@ export default function Home() {
     }
   }
 
-  function applyBaseEdit(nextBase: Base) {
+  function applyBaseEdit(nextBase: Base, recordUndo = true): GeneratedBase {
     const completeness = getBuildingCompleteness(nextBase);
     const updated: GeneratedBase = {
       ...nextBase,
@@ -270,7 +274,9 @@ export default function Home() {
         : [],
     };
 
-    setUndoStack((current) => [...current.slice(-24), results]);
+    if (recordUndo) {
+      setUndoStack((current) => [...current.slice(-24), results]);
+    }
     setResults((current) => current.map((base) => base.type === activeType ? updated : base));
     setEditError("");
     return updated;
@@ -288,6 +294,76 @@ export default function Home() {
     } catch (err) {
       setEditError(err instanceof Error ? err.message : "Could not move this building.");
     }
+  }
+
+  function handleCanvasMoveBuilding(buildingId: string, x: number, y: number) {
+    if (!activeBase) return;
+    try {
+      const updated = moveBuilding(activeBase, buildingId, x, y);
+      applyBaseEdit(updated);
+      setSelectedBuildingId(buildingId);
+    } catch (err) {
+      setEditError(err instanceof Error ? err.message : "Could not move this building.");
+    }
+  }
+
+  function handleWallStrokeStart() {
+    if (!activeBase || !wallPaintMode) return;
+    wallStrokeBaseRef.current = activeBase;
+    wallStrokeVisitedRef.current.clear();
+    wallStrokeHistoryRef.current = false;
+    setEditError("");
+  }
+
+  function handleWallPaintAt(x: number, y: number) {
+    const currentBase = wallStrokeBaseRef.current ?? activeBase;
+    if (!currentBase || !wallPaintMode) return;
+
+    const tileKey = `${x},${y}`;
+    if (wallStrokeVisitedRef.current.has(tileKey)) return;
+    wallStrokeVisitedRef.current.add(tileKey);
+
+    const existingWall = currentBase.buildings.find(
+      (building) =>
+        building.category === "wall" &&
+        building.x === x &&
+        building.y === y
+    );
+
+    let nextBase: Base;
+    try {
+      if (wallPaintMode === "paint") {
+        if (existingWall) return;
+        const wallDefinition = buildingDataset.buildings.find(
+          (building) => building.id === "wall"
+        );
+        if (!wallDefinition) {
+          setEditError("The Wall building is missing from the building catalog.");
+          return;
+        }
+        nextBase = placeBuilding(currentBase, wallDefinition, x, y);
+      } else {
+        if (!existingWall) return;
+        nextBase = removeBuilding(currentBase, existingWall.id);
+      }
+    } catch (err) {
+      setEditError(err instanceof Error ? err.message : "Could not edit this wall tile.");
+      return;
+    }
+
+    if (!wallStrokeHistoryRef.current) {
+      setUndoStack((current) => [...current.slice(-24), results]);
+      wallStrokeHistoryRef.current = true;
+    }
+
+    const committed = applyBaseEdit(nextBase, false);
+    wallStrokeBaseRef.current = committed;
+  }
+
+  function handleWallStrokeEnd() {
+    wallStrokeBaseRef.current = null;
+    wallStrokeVisitedRef.current.clear();
+    wallStrokeHistoryRef.current = false;
   }
 
   function handleRemoveSelected() {
@@ -308,6 +384,7 @@ export default function Home() {
       const committed = applyBaseEdit(updated);
       setSelectedBuildingId(committed.buildings[committed.buildings.length - 1]?.id ?? null);
       setBuildingToPlaceId(null);
+      setWallPaintMode(null);
     } catch (err) {
       setEditError(err instanceof Error ? err.message : "Could not place this building.");
     }
@@ -319,6 +396,7 @@ export default function Home() {
     setUndoStack((current) => current.slice(0, -1));
     setSelectedBuildingId(null);
     setBuildingToPlaceId(null);
+    setWallPaintMode(null);
     setEditError("");
   }
 
@@ -329,6 +407,7 @@ export default function Home() {
     setResults((current) => current.map((base) => base.type === activeType ? original : base));
     setSelectedBuildingId(null);
     setBuildingToPlaceId(null);
+    setWallPaintMode(null);
     setEditError("");
   }
 
@@ -431,6 +510,18 @@ export default function Home() {
                   <span className="min-w-12 text-center text-[11px] tabular-nums text-stone-400">{zoom}%</span>
                   <button className="tool-button" onClick={() => setZoom((value) => Math.min(140, value + 10))} disabled={!activeBase || zoom >= 140} aria-label="Zoom in">+</button>
                   <button className="tool-button" onClick={handleUndo} disabled={!activeBase || undoStack.length === 0}>Undo</button>
+                  <button
+                    className={`tool-button tool-toggle ${wallPaintMode === "paint" ? "is-on" : ""}`}
+                    onClick={() => { setWallPaintMode((mode) => mode === "paint" ? null : "paint"); setBuildingToPlaceId(null); setSelectedBuildingId(null); }}
+                    disabled={!activeBase}
+                    aria-pressed={wallPaintMode === "paint"}
+                  >Paint walls</button>
+                  <button
+                    className={`tool-button tool-toggle ${wallPaintMode === "erase" ? "is-on" : ""}`}
+                    onClick={() => { setWallPaintMode((mode) => mode === "erase" ? null : "erase"); setBuildingToPlaceId(null); setSelectedBuildingId(null); }}
+                    disabled={!activeBase}
+                    aria-pressed={wallPaintMode === "erase"}
+                  >Erase walls</button>
                   <button className="tool-button" onClick={handleResetActive} disabled={!activeBase}>Reset</button>
                   <button className={`tool-button tool-toggle ${showGrid ? "is-on" : ""}`} onClick={() => setShowGrid((value) => !value)} disabled={!activeBase}>Grid</button>
                   <button className={`tool-button tool-toggle ${showLabels ? "is-on" : ""}`} onClick={() => setShowLabels((value) => !value)} disabled={!activeBase}>Names</button>
@@ -449,7 +540,14 @@ export default function Home() {
                 </div>
               )}
               <div className="canvas-stage">
-                {buildingToPlace && <div className="placement-banner">Placing <strong>{buildingToPlace.name}</strong> · Click an empty grid tile. <button onClick={() => setBuildingToPlaceId(null)}>Cancel</button></div>}
+                {buildingToPlace ? (
+                  <div className="placement-banner">Placing <strong>{buildingToPlace.name}</strong> · Click an empty grid tile. <button onClick={() => setBuildingToPlaceId(null)}>Cancel</button></div>
+                ) : wallPaintMode ? (
+                  <div className="placement-banner">
+                    {wallPaintMode === "paint" ? "Painting walls · Drag across empty tiles." : "Erasing walls · Drag across wall tiles."}
+                    <button onClick={() => setWallPaintMode(null)}>Done</button>
+                  </div>
+                ) : null}
                 {activeBase ? (
                   <div className="canvas-scroll">
                     <BaseCanvas
@@ -462,6 +560,11 @@ export default function Home() {
                       zoom={zoom}
                       placingBuilding={Boolean(buildingToPlace)}
                       onGridClick={handlePlaceAt}
+                      onMoveBuilding={handleCanvasMoveBuilding}
+                      wallPaintMode={wallPaintMode}
+                      onWallStrokeStart={handleWallStrokeStart}
+                      onWallPaintAt={handleWallPaintAt}
+                      onWallStrokeEnd={handleWallStrokeEnd}
                     />
                   </div>
                 ) : (
@@ -550,7 +653,7 @@ export default function Home() {
                     <button className="edit-action edit-action-primary" onClick={handleMoveSelected}>Move building</button>
                     <button className="edit-action edit-action-danger" onClick={handleRemoveSelected}>Remove</button>
                   </div>
-                  <p className="mt-3 text-[11px] leading-5 text-stone-500">Coordinates start at 0 from the top-left tile. Buildings cannot overlap or extend beyond the grid.</p>
+                  <p className="mt-3 text-[11px] leading-5 text-stone-500">Drag this building on the grid to move it, or use the coordinate fields for exact placement. Buildings cannot overlap or extend beyond the grid.</p>
                 </div>
               ) : (
                 <p className="mt-3 text-xs leading-5 text-stone-500">Select any building on the grid or in the building list to inspect its position and footprint.</p>
@@ -590,7 +693,7 @@ export default function Home() {
                   );
                 }) : <p className="p-3 text-xs text-stone-500">No more matching buildings are available to place.</p>}
               </div>
-              <p className="mt-2 text-[10px] leading-4 text-stone-500">Choose a building, then click an empty tile on the grid. Unknown building footprints are withheld instead of guessed.</p>
+              <p className="mt-2 text-[10px] leading-4 text-stone-500">Choose a building, then click an empty tile on the grid. Drag placed buildings to reposition them. Use Paint walls or Erase walls for continuous wall edits.</p>
             </div>
 
             <div className="side-panel">
