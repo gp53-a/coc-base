@@ -1,9 +1,11 @@
-import type { BaseType, GeneratedBase } from "../types";
+import type { BaseType, GeneratedBase, TownHallDefender } from "../types";
+import { normalizeTownHallDefender } from "./townHallDefenders";
 
 const STRATEGY_ORDER: BaseType[] = ["loot", "war", "balanced"];
 
 type CompactBuilding = [string, number, number, number, number] | [string, number, number, number, number, number];
-type CompactLayout = [string, BaseType, number, CompactBuilding[]];
+type CompactLayout = [string, BaseType, number, CompactBuilding[]] |
+  [string, BaseType, number, CompactBuilding[], TownHallDefender];
 
 function bytesToBase64Url(bytes: Uint8Array): string {
   let binary = "";
@@ -50,11 +52,8 @@ export function encodeSharedStrategySet(
     throw new Error("A shared strategy set must use one Town Hall level and the 44 × 44 grid.");
   }
 
-  const layouts: CompactLayout[] = bases.map((base) => [
-    base.th,
-    base.type,
-    base.grid,
-    base.buildings.map((building): CompactBuilding => {
+  const layouts: CompactLayout[] = bases.map((base) => {
+    const buildings = base.buildings.map((building): CompactBuilding => {
       const basic: CompactBuilding = [
         building.buildingId,
         building.x,
@@ -75,8 +74,13 @@ export function encodeSharedStrategySet(
         throw new Error(`${building.name} has an invalid facing direction and cannot be shared.`);
       }
       return [basic[0], basic[1], basic[2], basic[3], basic[4], building.rotation] as [string, number, number, number, number, number];
-    }),
-  ]);
+    });
+    const layout: CompactLayout = [base.th, base.type, base.grid, buildings];
+    const townHallDefender = normalizeTownHallDefender(base.th, base.townHallDefender);
+    return townHallDefender === undefined
+      ? layout
+      : [base.th, base.type, base.grid, buildings, townHallDefender];
+  });
 
   const payload = JSON.stringify({
     f: "clash-lab-share",
