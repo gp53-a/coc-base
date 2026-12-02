@@ -5,6 +5,7 @@ import type {
   Base,
   BaseType,
   BuildingDef,
+  BuildingRotation,
   BuildingTarget,
   BuildingsDataset,
   GeneratedBase,
@@ -337,6 +338,58 @@ function findPosition(
   return bestPosition;
 }
 
+// Aim directional defenses towards the weighted centre of the layout's
+// strategic targets. Zero degrees points north; rotations increase clockwise.
+function getDirectionalRotation(
+  base: Base,
+  definition: BuildingDef,
+  position: Position
+): BuildingRotation | undefined {
+  if (definition.id !== "air_sweeper" && definition.id !== "firespitter") {
+    return undefined;
+  }
+
+  const targets = base.buildings.filter((building) =>
+    building.buildingId === "town_hall" ||
+    building.buildingId === "clan_castle" ||
+    building.category === "storage"
+  );
+  if (targets.length === 0) return 0;
+
+  let weightedX = 0;
+  let weightedY = 0;
+  let totalWeight = 0;
+
+  for (const target of targets) {
+    let weight = 1;
+    if (base.type === "loot") {
+      weight = target.category === "storage" ? 3 :
+        target.buildingId === "town_hall" ? 1.5 : 1;
+    } else if (base.type === "war") {
+      weight = target.buildingId === "town_hall" ? 3 :
+        target.buildingId === "clan_castle" ? 1.5 : 0.5;
+    } else {
+      weight = target.buildingId === "town_hall" ? 2 :
+        target.buildingId === "clan_castle" ? 1 : 1.5;
+    }
+
+    weightedX += (target.x + target.w / 2) * weight;
+    weightedY += (target.y + target.h / 2) * weight;
+    totalWeight += weight;
+  }
+
+  const targetX = weightedX / totalWeight;
+  const targetY = weightedY / totalWeight;
+  const sourceX = position.x + definition.width! / 2;
+  const sourceY = position.y + definition.height! / 2;
+
+  const degrees = (
+    Math.atan2(targetY - sourceY, targetX - sourceX) * 180 / Math.PI + 90 + 360
+  ) % 360;
+  const step = definition.id === "air_sweeper" ? 45 : 90;
+  return (Math.round(degrees / step) * step % 360) as BuildingRotation;
+}
+
 // Add one building to a base.
 function addBuilding(
   base: Base,
@@ -358,22 +411,18 @@ function addBuilding(
     height
   );
 
+  const rotation = getDirectionalRotation(base, definition, position);
+
   base.buildings.push({
-
     id: `${definition.id}-${instance.ordinal}`,
-
     buildingId: definition.id,
-
     name: definition.name,
-
     category: definition.category,
-
     x: position.x,
     y: position.y,
-
     w: width,
     h: height,
-
+    ...(rotation === undefined ? {} : { rotation }),
   });
 }
 
