@@ -2,9 +2,9 @@ name: Home Village validation
 
 on:
   pull_request:
-    branches: [main]
+    branches: [main, fix/apply-trap-placement-to-main]
   push:
-    branches: [main]
+    branches: [main, fix/apply-trap-placement-to-main, feat/compartments-and-attack-paths]
 
 permissions:
   contents: read
