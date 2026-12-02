@@ -767,6 +767,67 @@ export default function Home() {
 
             <div className="side-panel">
               <div className="flex items-center justify-between gap-2">
+                <p className="section-kicker">Save & favourites</p>
+                <span className="text-[10px] text-stone-500">{savedLayouts.length}/30 saved</span>
+              </div>
+              <div className="mt-3 flex gap-2">
+                <input
+                  value={savedSetName}
+                  onChange={(event) => setSavedSetName(event.target.value)}
+                  maxLength={60}
+                  placeholder={`${activeBase?.th ?? townHall} strategy set name`}
+                  aria-label="Name this saved strategy set"
+                  disabled={!hasCompleteStrategySet || !savedStorageAvailable || !savedStorageReady}
+                  className="building-search min-w-0 flex-1"
+                />
+                <button
+                  className="edit-action edit-action-primary !flex-none"
+                  onClick={handleSaveStrategySet}
+                  disabled={!hasCompleteStrategySet || !savedStorageAvailable || !savedStorageReady || savedLayouts.length >= 30}
+                >Save 3</button>
+              </div>
+              <p className="mt-2 text-[10px] leading-4 text-stone-500">
+                Saves Loot, War and Balanced together in this browser. No account is required. Clearing browser data will remove local saves.
+              </p>
+              {savedSetError && <p role="alert" className="mt-3 rounded-lg border border-rose-400/20 bg-rose-400/10 p-2.5 text-[11px] leading-5 text-rose-200">{savedSetError}</p>}
+              {savedSetMessage && <p role="status" className="mt-3 text-[11px] text-emerald-300">{savedSetMessage}</p>}
+              {!savedStorageAvailable && (
+                <button
+                  className="mt-3 text-[10px] font-semibold text-amber-300 underline"
+                  onClick={() => { setSavedStorageAvailable(true); setSavedStorageReady(true); setSavedSetError(""); }}
+                >Try browser storage again</button>
+              )}
+              <div className="building-list mt-3 !max-h-[230px]">
+                {!savedStorageReady ? (
+                  <p className="p-3 text-xs text-stone-500">Checking this browser for saved layouts…</p>
+                ) : savedLayouts.length === 0 ? (
+                  <p className="p-3 text-xs leading-5 text-stone-500">No saved strategy sets yet. Generate three layouts and save them here.</p>
+                ) : savedLayouts.map((saved) => (
+                  <div key={saved.id} className="border-b border-white/[.06] p-3 last:border-b-0">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="truncate text-xs font-semibold text-stone-200">{saved.name}</p>
+                        <p className="mt-1 text-[10px] text-stone-500">{saved.townHall} · updated {new Date(saved.updatedAt).toLocaleDateString()}</p>
+                      </div>
+                      <span className="text-[10px] text-stone-500">{saved.layouts.length}/3</span>
+                    </div>
+                    <div className="mt-2 flex items-center gap-3">
+                      <button className="text-[10px] font-bold text-amber-300 hover:text-amber-200" onClick={() => handleLoadStrategySet(saved)}>Load</button>
+                      <button
+                        className="text-[10px] font-semibold text-stone-400 hover:text-amber-200"
+                        onClick={() => handleToggleSavedFavourite(saved.id)}
+                        aria-label={saved.favorite ? `Remove ${saved.name} from favourites` : `Add ${saved.name} to favourites`}
+                        aria-pressed={saved.favorite}
+                      >{saved.favorite ? "★ Favourite" : "☆ Favourite"}</button>
+                      <button className="text-[10px] font-semibold text-rose-300 hover:text-rose-200" onClick={() => handleDeleteSavedSet(saved.id)}>Delete</button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className="side-panel">
+              <div className="flex items-center justify-between gap-2">
                 <p className="section-kicker">Building inspector</p>
                 {activeBuilding && <button className="text-[10px] font-semibold text-amber-300 hover:text-amber-200" onClick={() => setSelectedBuildingId(null)}>Clear</button>}
               </div>
