@@ -92,7 +92,7 @@ test("attack-path pressure counts the minimum wall breaches from the outer edge"
 });
 
 test("Firespitter firing arcs use compass bearings and wrap across north", () => {
-  const north = { x: 10, y: 0 };
+  const north = { x: 0, y: -10 };
   assert.equal(isWithinFiringArc({ x: 0, y: 0 }, north, 0, 150), true);
   assert.equal(isWithinFiringArc({ x: 0, y: 0 }, { x: 10, y: 0 }, 90, 150), true);
   assert.equal(isWithinFiringArc({ x: 0, y: 0 }, { x: 0, y: 10 }, 0, 150), false);
