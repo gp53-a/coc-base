@@ -2,7 +2,7 @@ import type { BaseType, GeneratedBase } from "../types";
 
 const STRATEGY_ORDER: BaseType[] = ["loot", "war", "balanced"];
 
-type CompactBuilding = [string, number, number, number, number];
+type CompactBuilding = [string, number, number, number, number] | [string, number, number, number, number, number];
 type CompactLayout = [string, BaseType, number, CompactBuilding[]];
 
 function bytesToBase64Url(bytes: Uint8Array): string {
@@ -54,13 +54,28 @@ export function encodeSharedStrategySet(
     base.th,
     base.type,
     base.grid,
-    base.buildings.map((building) => [
-      building.buildingId,
-      building.x,
-      building.y,
-      building.w,
-      building.h,
-    ]),
+    base.buildings.map((building): CompactBuilding => {
+      const basic: CompactBuilding = [
+        building.buildingId,
+        building.x,
+        building.y,
+        building.w,
+        building.h,
+      ];
+      if (building.rotation === undefined) return basic;
+      const step = building.buildingId === "air_sweeper" ? 45 :
+        building.buildingId === "firespitter" ? 90 : null;
+      if (
+        step === null ||
+        !Number.isInteger(building.rotation) ||
+        building.rotation < 0 ||
+        building.rotation >= 360 ||
+        building.rotation % step !== 0
+      ) {
+        throw new Error(`${building.name} has an invalid facing direction and cannot be shared.`);
+      }
+      return [...basic, building.rotation];
+    }),
   ]);
 
   const payload = JSON.stringify({
