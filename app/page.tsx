@@ -635,7 +635,7 @@ export default function Home() {
               )}
               <div className="mt-4 border-t border-white/10 pt-4">
                 <p className="text-xs font-semibold text-stone-300">How scoring works</p>
-                <p className="mt-2 text-xs leading-5 text-stone-500">Scores use a grid-based ground-path estimate, separate air and ground defense coverage, wall connectivity, spacing, and Town Hall depth. This is a heuristic, not a battle simulation: troop AI, Wall Breakers, spells, directional firing, and seasonal defense modes are not fully modelled.</p>
+                <p className="mt-2 text-xs leading-5 text-stone-500">Scores combine ground isolation, air and ground defense coverage, minimum wall-breach routes from the board edge, trap approach lanes, compartment connectivity, spacing, and Town Hall depth. Wall breaches are a simplified path heuristic, not a battle simulation: troop AI, Wall Breakers, Jump Spells, directional firing, and seasonal defense modes are not fully modelled.</p>
               </div>
             </div>
 
