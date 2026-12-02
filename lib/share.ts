@@ -74,7 +74,7 @@ export function encodeSharedStrategySet(
       ) {
         throw new Error(`${building.name} has an invalid facing direction and cannot be shared.`);
       }
-      return [...basic, building.rotation];
+      return [basic[0], basic[1], basic[2], basic[3], basic[4], building.rotation] as [string, number, number, number, number, number];
     }),
   ]);
 
