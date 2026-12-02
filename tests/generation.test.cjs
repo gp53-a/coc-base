@@ -4,7 +4,10 @@ const assert = require("node:assert/strict");
 const rawDataset = require("../data/buildings.json");
 const { generateBases } = require("../.test-dist/lib/generator.js");
 const { validateGeneratedBases } = require("../.test-dist/lib/validation.js");
-const { getBuildingCompleteness } = require("../.test-dist/lib/scoring.js");
+const {
+  getBuildingCompleteness,
+  calculateAttackPathPressure,
+} = require("../.test-dist/lib/scoring.js");
 
 const TOWN_HALL_LEVELS = [
   "TH7", "TH8", "TH9", "TH10", "TH11", "TH12", "TH13",
@@ -29,13 +32,61 @@ test("Home Village building catalog has unique, structurally valid records", () 
       `${building.name} must have two valid footprint dimensions or two null dimensions`
     );
 
-    for (const townHall of TOWN_HALL_LEVELS) {
+
+
+for (const townHall of TOWN_HALL_LEVELS) {
       assert.ok(
         Number.isInteger(building.count[townHall]) && building.count[townHall] >= 0,
         `${building.name} has an invalid count for ${townHall}`
       );
     }
   }
+});
+
+test("attack-path pressure counts the minimum wall breaches from the outer edge", () => {
+  const walls = [];
+  const addRing = (minimum, maximum, prefix) => {
+    for (let x = minimum; x <= maximum; x++) {
+      walls.push(
+        { id: `${prefix}-top-${x}`, buildingId: "wall", name: "Wall", category: "wall", x, y: minimum, w: 1, h: 1 },
+        { id: `${prefix}-bottom-${x}`, buildingId: "wall", name: "Wall", category: "wall", x, y: maximum, w: 1, h: 1 }
+      );
+    }
+    for (let y = minimum + 1; y < maximum; y++) {
+      walls.push(
+        { id: `${prefix}-left-${y}`, buildingId: "wall", name: "Wall", category: "wall", x: minimum, y, w: 1, h: 1 },
+        { id: `${prefix}-right-${y}`, buildingId: "wall", name: "Wall", category: "wall", x: maximum, y, w: 1, h: 1 }
+      );
+    }
+  };
+  addRing(1, 7, "outer");
+  addRing(2, 6, "inner");
+
+  const storage = {
+    id: "storage-0",
+    buildingId: "gold_storage",
+    name: "Gold Storage",
+    category: "storage",
+    x: 4,
+    y: 4,
+    w: 1,
+    h: 1,
+  };
+  const base = {
+    th: "TH7",
+    type: "loot",
+    grid: 9,
+    buildings: [...walls, storage],
+  };
+
+  const protectedPressure = calculateAttackPathPressure(base, [storage]);
+  const openPressure = calculateAttackPathPressure(
+    { ...base, buildings: [storage] },
+    [storage]
+  );
+
+  assert.equal(protectedPressure, 0.5, "Two closed wall rings require two breaches");
+  assert.equal(openPressure, 0, "An open layout has no wall breaches to make");
 });
 
 test("TH19 Guardian Shrine has its documented footprint", () => {
@@ -98,6 +149,42 @@ for (const townHall of TOWN_HALL_LEVELS) {
         trapSectors.size >= 4,
         `${townHall} ${base.type} should distribute traps across at least four approach sectors`
       );
+
+      const wallCoordinates = new Set(
+        base.buildings
+          .filter((building) => building.category === "wall")
+          .map((wall) => `${wall.x},${wall.y}`)
+      );
+      const radii = base.type === "loot"
+        ? [8, 13]
+        : base.type === "war"
+          ? [6, 11]
+          : [7, 12];
+      const innerTop = Math.floor(22 - radii[0]);
+      const outerTop = Math.floor(22 - radii[1]);
+
+      if (townHall !== "TH7") {
+        for (let y = outerTop + 1; y < innerTop; y++) {
+          assert.ok(
+            wallCoordinates.has(`22,${y}`),
+            `${townHall} ${base.type} should have a continuous north compartment divider at y=${y}`
+          );
+        }
+      }
+
+      if (Number(townHall.slice(2)) >= 9 && base.type !== "loot") {
+        assert.ok(
+          wallCoordinates.has(`20,${outerTop + 1}`),
+          `${townHall} ${base.type} should include its second divider group`
+        );
+      }
+
+      if (Number(townHall.slice(2)) >= 10 && base.type === "war") {
+        assert.ok(
+          wallCoordinates.has(`24,${outerTop + 1}`),
+          `${townHall} War should include its third divider group`
+        );
+      }
 
       const signature = base.buildings
         .map((building) => `${building.buildingId}:${building.x}:${building.y}`)

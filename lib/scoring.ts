@@ -11,37 +11,41 @@ import type {
 // Every strategy's weights sum to 1.
 const SCORE_WEIGHTS = {
   loot: {
-    storageGroundIsolation: 0.24,
-    storageGroundCoverage: 0.17,
-    storageAirCoverage: 0.22,
+    storageGroundIsolation: 0.20,
+    storageGroundCoverage: 0.15,
+    storageAirCoverage: 0.20,
+    storageAttackPath: 0.10,
     trapPositioning: 0.06,
-    wallContinuity: 0.08,
-    storageSpacing: 0.08,
+    wallContinuity: 0.07,
+    storageSpacing: 0.07,
     townHallGroundIsolation: 0.08,
     townHallAirCoverage: 0.05,
     edgeSafety: 0.02,
   },
   war: {
-    townHallGroundIsolation: 0.26,
-    townHallGroundCoverage: 0.18,
-    townHallAirCoverage: 0.22,
+    townHallGroundIsolation: 0.23,
+    townHallGroundCoverage: 0.16,
+    townHallAirCoverage: 0.20,
+    townHallAttackPath: 0.10,
     trapPositioning: 0.06,
-    defenseSpread: 0.10,
-    wallContinuity: 0.06,
+    defenseSpread: 0.09,
+    wallContinuity: 0.04,
     townHallDepth: 0.08,
     edgeSafety: 0.04,
   },
   balanced: {
-    storageGroundIsolation: 0.18,
-    storageGroundCoverage: 0.12,
-    storageAirCoverage: 0.17,
-    townHallGroundIsolation: 0.14,
-    townHallGroundCoverage: 0.10,
-    townHallAirCoverage: 0.12,
+    storageGroundIsolation: 0.16,
+    storageGroundCoverage: 0.11,
+    storageAirCoverage: 0.16,
+    storageAttackPath: 0.05,
+    townHallGroundIsolation: 0.12,
+    townHallGroundCoverage: 0.09,
+    townHallAirCoverage: 0.11,
+    townHallAttackPath: 0.05,
     trapPositioning: 0.06,
-    storageSpacing: 0.04,
-    townHallDepth: 0.04,
-    wallContinuity: 0.02,
+    storageSpacing: 0.03,
+    townHallDepth: 0.03,
+    wallContinuity: 0.01,
     edgeSafety: 0.01,
   },
 };
@@ -415,6 +419,136 @@ function calculateTrapPositioning(base: Base): number {
   return clamp(anchorScore * 0.45 + laneScore * 0.35 + sectorSpread * 0.20);
 }
 
+// Treat wall cells as a one-step breach cost and open cells as free.
+// This estimates the minimum number of wall pieces an attacker must cross
+// to approach a target from any board edge. It deliberately ignores troop AI,
+// wall-breaker/spell mechanics, building targeting and pathing around structures.
+function calculateWallBreachDistances(base: Base): Int16Array {
+  const size = base.grid;
+  const cellCount = size * size;
+  const wallMask = new Uint8Array(cellCount);
+
+  for (const building of base.buildings) {
+    if (building.category !== "wall") continue;
+    for (let y = building.y; y < building.y + building.h; y++) {
+      for (let x = building.x; x < building.x + building.w; x++) {
+        if (x >= 0 && y >= 0 && x < size && y < size) {
+          wallMask[y * size + x] = 1;
+        }
+      }
+    }
+  }
+
+  const distances = new Int16Array(cellCount);
+  distances.fill(0x7fff);
+
+  // A dynamically growing deque supports 0-1 BFS without allocating a
+  // separate queue for every possible breach count.
+  let deque = new Int32Array(Math.max(64, cellCount * 2));
+  let head = Math.floor(deque.length / 2);
+  let tail = head;
+
+  const ensureCapacity = () => {
+    if (head > 0 && tail < deque.length) return;
+    const activeCount = tail - head;
+    const next = new Int32Array(deque.length * 2);
+    const nextHead = Math.floor((next.length - activeCount) / 2);
+    next.set(deque.subarray(head, tail), nextHead);
+    deque = next;
+    head = nextHead;
+    tail = nextHead + activeCount;
+  };
+
+  const enqueue = (index: number, cost: number) => {
+    if (cost >= distances[index]) return;
+    distances[index] = cost;
+    ensureCapacity();
+    if (wallMask[index] === 0) {
+      deque[--head] = index;
+    } else {
+      deque[tail++] = index;
+    }
+  };
+
+  for (let coordinate = 0; coordinate < size; coordinate++) {
+    enqueue(coordinate, wallMask[coordinate]);
+    const bottom = (size - 1) * size + coordinate;
+    enqueue(bottom, wallMask[bottom]);
+    const left = coordinate * size;
+    enqueue(left, wallMask[left]);
+    const right = coordinate * size + size - 1;
+    enqueue(right, wallMask[right]);
+  }
+
+  while (head < tail) {
+    const index = deque[head++];
+    const currentCost = distances[index];
+    const x = index % size;
+    const y = Math.floor(index / size);
+
+    const relax = (nextIndex: number) => {
+      const nextCost = currentCost + wallMask[nextIndex];
+      if (nextCost < distances[nextIndex]) {
+        enqueue(nextIndex, nextCost);
+      }
+    };
+
+    if (x > 0) relax(index - 1);
+    if (x < size - 1) relax(index + 1);
+    if (y > 0) relax(index - size);
+    if (y < size - 1) relax(index + size);
+  }
+
+  return distances;
+}
+
+function calculateTargetAttackPathPressure(
+  targets: PlacedBuilding[],
+  distances: Int16Array,
+  gridSize: number
+): number {
+  if (targets.length === 0) return 0;
+
+  let totalPressure = 0;
+  const maximumUsefulBreaches = 4;
+
+  for (const target of targets) {
+    let minimumBreaches = Infinity;
+
+    const consider = (x: number, y: number) => {
+      if (x < 0 || y < 0 || x >= gridSize || y >= gridSize) return;
+      minimumBreaches = Math.min(minimumBreaches, distances[y * gridSize + x]);
+    };
+
+    for (let x = target.x; x < target.x + target.w; x++) {
+      consider(x, target.y - 1);
+      consider(x, target.y + target.h);
+    }
+    for (let y = target.y; y < target.y + target.h; y++) {
+      consider(target.x - 1, y);
+      consider(target.x + target.w, y);
+    }
+
+    totalPressure += Number.isFinite(minimumBreaches)
+      ? clamp(minimumBreaches / maximumUsefulBreaches)
+      : 0;
+  }
+
+  return totalPressure / targets.length;
+}
+
+// Exported for focused tests and transparent score explanations.
+export function calculateAttackPathPressure(
+  base: Base,
+  targets: PlacedBuilding[]
+): number {
+  return calculateTargetAttackPathPressure(
+    targets,
+    calculateWallBreachDistances(base),
+    base.grid
+  );
+}
+
 function calculateDefenseSpread(defenses: PlacedBuilding[]): number {
   if (defenses.length < 2) return 0;
 
@@ -489,6 +623,17 @@ export function scoreBase(
   const edgeSafety = calculateEdgeSafety(base, defenses);
   const wallContinuity = calculateWallContinuity(base);
   const trapPositioning = calculateTrapPositioning(base);
+  const breachDistances = calculateWallBreachDistances(base);
+  const storageAttackPath = calculateTargetAttackPathPressure(
+    storages,
+    breachDistances,
+    base.grid
+  );
+  const townHallAttackPath = calculateTargetAttackPathPressure(
+    townHalls,
+    breachDistances,
+    base.grid
+  );
 
   let weightedScore = 0;
 
@@ -499,6 +644,7 @@ export function scoreBase(
         storageGroundIsolation * weights.storageGroundIsolation +
         storageGroundCoverage * weights.storageGroundCoverage +
         storageAirCoverage * weights.storageAirCoverage +
+        storageAttackPath * weights.storageAttackPath +
         trapPositioning * weights.trapPositioning +
         wallContinuity * weights.wallContinuity +
         storageSpacing * weights.storageSpacing +
@@ -513,6 +659,7 @@ export function scoreBase(
         townHallGroundIsolation * weights.townHallGroundIsolation +
         townHallGroundCoverage * weights.townHallGroundCoverage +
         townHallAirCoverage * weights.townHallAirCoverage +
+        townHallAttackPath * weights.townHallAttackPath +
         trapPositioning * weights.trapPositioning +
         defenseSpread * weights.defenseSpread +
         wallContinuity * weights.wallContinuity +
@@ -526,9 +673,11 @@ export function scoreBase(
         storageGroundIsolation * weights.storageGroundIsolation +
         storageGroundCoverage * weights.storageGroundCoverage +
         storageAirCoverage * weights.storageAirCoverage +
+        storageAttackPath * weights.storageAttackPath +
         townHallGroundIsolation * weights.townHallGroundIsolation +
         townHallGroundCoverage * weights.townHallGroundCoverage +
         townHallAirCoverage * weights.townHallAirCoverage +
+        townHallAttackPath * weights.townHallAttackPath +
         trapPositioning * weights.trapPositioning +
         storageSpacing * weights.storageSpacing +
         townHallDepth * weights.townHallDepth +
