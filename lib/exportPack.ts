@@ -198,7 +198,7 @@ function wallPlacementRows(base: GeneratedBase): Array<Array<string | number>> {
   for (const run of runs) {
     rowsOut.push([
       STRATEGY_NAMES[base.type], base.th, `Wall run (${run.orientation})`, "wall_run",
-      run.x, run.y, run.length, 1, 1, "wall",
+      run.x, run.y, run.length, 1, 1, "wall", "",
       run.orientation === "horizontal"
         ? `Place ${run.length} wall pieces from left to right, starting at (${run.x}, ${run.y}).`
         : `Place ${run.length} wall pieces from top to bottom, starting at (${run.x}, ${run.y}).`,
@@ -209,7 +209,7 @@ function wallPlacementRows(base: GeneratedBase): Array<Array<string | number>> {
     if (used.has(`${wall.x},${wall.y}`)) continue;
     rowsOut.push([
       STRATEGY_NAMES[base.type], base.th, "Wall piece", "wall_piece",
-      wall.x, wall.y, 1, 1, 1, "wall", "Place one wall piece at this coordinate.",
+      wall.x, wall.y, 1, 1, 1, "wall", "", "Place one wall piece at this coordinate.",
     ]);
   }
   return rowsOut;
@@ -218,7 +218,7 @@ function wallPlacementRows(base: GeneratedBase): Array<Array<string | number>> {
 function createCoordinateCsv(bases: GeneratedBase[]): string {
   const rows: Array<Array<string | number>> = [[
     "Strategy", "Town Hall", "Item", "Item type", "Start X", "Start Y",
-    "Length (tiles)", "Width (tiles)", "Height (tiles)", "Category", "Placement notes",
+    "Length (tiles)", "Width (tiles)", "Height (tiles)", "Category", "Facing (degrees)", "Placement notes",
   ]];
 
   for (const base of bases) {
@@ -231,7 +231,8 @@ function createCoordinateCsv(bases: GeneratedBase[]): string {
       rows.push([
         STRATEGY_NAMES[base.type], base.th, building.name, "building",
         building.x, building.y, 1, building.w, building.h, building.category,
-        `Place the top-left corner at (${building.x}, ${building.y}); footprint ${building.w}×${building.h} tiles.`,
+        building.rotation ?? "",
+        `Place the top-left corner at (${building.x}, ${building.y}); footprint ${building.w}×${building.h} tiles.${building.rotation === undefined ? "" : ` Facing: ${building.rotation}° clockwise from north.`}`,
       ]);
     }
     rows.push(...wallPlacementRows(base));
@@ -382,7 +383,8 @@ export async function downloadExportPack(bases: GeneratedBase[]): Promise<void> 
     "",
     "FILES",
     "- clash-lab-export.json: all three layouts in one JSON backup. Use Import JSON in Clash Lab to reopen it.",
-    "- building-coordinate-sheet.csv: building positions and grouped wall runs for all three strategies.",
+    "- building-coordinate-sheet.csv: building positions, grouped wall runs and directional defense headings for all three strategies.",
+    "- Direction headings are compass degrees: 0° north, increasing clockwise.",
     "- Each strategy folder contains a PNG preview and its individual JSON layout.",
     "",
     "HOW TO READ THE COORDINATES",
