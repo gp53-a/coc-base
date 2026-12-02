@@ -624,9 +624,52 @@ function rotateRing(positions: Position[]): Position[] {
   return [...positions.slice(start), ...positions.slice(0, start)];
 }
 
-// Place wall pieces as complete inner rings first, then continue outward.
-// A partial outer ring is less useful than a closed inner compartment, so
-// rings are never globally shuffled together.
+// Return radial wall connectors between the first two closed rings.
+// The three groups add increasingly fine divisions around the central core.
+function createCompartmentDividerGroups(
+  innerRadius: number,
+  outerRadius: number
+): Position[][][] {
+  const innerMin = Math.floor(CENTER - innerRadius);
+  const innerMax = Math.ceil(CENTER + innerRadius);
+  const outerMin = Math.floor(CENTER - outerRadius);
+  const outerMax = Math.ceil(CENTER + outerRadius);
+
+  const makeGroup = (offsets: [number, number, number, number]): Position[][] => {
+    const [north, east, south, west] = offsets;
+    const paths: Position[][] = [[], [], [], []];
+
+    for (let y = outerMin + 1; y < innerMin; y++) {
+      paths[0].push({ x: CENTER + north, y });
+    }
+    for (let x = innerMax + 1; x < outerMax; x++) {
+      paths[1].push({ x, y: CENTER + east });
+    }
+    for (let y = innerMax + 1; y < outerMax; y++) {
+      paths[2].push({ x: CENTER + south, y });
+    }
+    for (let x = outerMin + 1; x < innerMin; x++) {
+      paths[3].push({ x, y: CENTER + west });
+    }
+
+    return paths;
+  };
+
+  return [
+    makeGroup([0, 0, 0, 0]),
+    makeGroup([-2, 2, 2, -2]),
+    makeGroup([2, -2, -2, 2]),
+  ];
+}
+
+function getCompartmentGroupCount(type: BaseType): number {
+  if (type === "loot") return 1;
+  if (type === "balanced") return 2;
+  return 3;
+}
+
+// Place wall pieces as closed rings, then add complete divider groups before
+// spending the remaining wall budget on the outer perimeter.
 function placeWalls(
   base: Base,
   occupied: Uint8Array,
@@ -635,27 +678,48 @@ function placeWalls(
   if (wallInstances.length === 0) return 0;
 
   let placedCount = 0;
+  const radii = getWallRadii(base.type);
 
-  for (const radius of getWallRadii(base.type)) {
-    if (placedCount >= wallInstances.length) break;
-
+  for (let ringIndex = 0; ringIndex < radii.length; ringIndex++) {
+    const radius = radii[ringIndex];
     const ring = rotateRing(createSquareRing(radius));
 
     for (const position of ring) {
       if (placedCount >= wallInstances.length) break;
+      if (!canOccupy(occupied, position.x, position.y, 1, 1)) continue;
 
-      if (!canOccupy(occupied, position.x, position.y, 1, 1)) {
-        continue;
-      }
-
-      addBuilding(
-        base,
-        occupied,
-        wallInstances[placedCount],
-        position
-      );
+      addBuilding(base, occupied, wallInstances[placedCount], position);
       placedCount++;
     }
+
+    // Connect the inner and second ring to split the defensive annulus into
+    // compartments. Keep a small wall reserve for the next outer perimeter.
+    if (ringIndex === 1 && radii.length > 2) {
+      const groups = createCompartmentDividerGroups(radii[0], radii[1]);
+      const reserveForOuterRing = Math.min(40, createSquareRing(radii[2]).length);
+
+      for (const group of groups.slice(0, getCompartmentGroupCount(base.type))) {
+        const positions = group.flat();
+        if (positions.length === 0) continue;
+
+        if (wallInstances.length - placedCount - positions.length < reserveForOuterRing) {
+          break;
+        }
+
+        if (positions.some((position) =>
+          !canOccupy(occupied, position.x, position.y, 1, 1)
+        )) {
+          continue;
+        }
+
+        for (const position of positions) {
+          addBuilding(base, occupied, wallInstances[placedCount], position);
+          placedCount++;
+        }
+      }
+    }
+
+    if (placedCount >= wallInstances.length) break;
   }
 
   return wallInstances.length - placedCount;
