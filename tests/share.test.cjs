@@ -91,3 +91,39 @@ test("share encoder refuses invalid headings on directional defenses", () => {
     /invalid facing direction/
   );
 });
+
+
+test("TH19 share links preserve a different Town Hall defender for each strategy", () => {
+  const loot = base("loot", "TH19");
+  const war = base("war", "TH19");
+  const balanced = base("balanced", "TH19");
+  loot.townHallDefender = "archer";
+  war.townHallDefender = "wizard";
+  balanced.townHallDefender = "original";
+
+  const token = encodeSharedStrategySet([loot, war, balanced], "war");
+  const decoded = decodeSharedStrategySet(token);
+
+  assert.deepEqual(
+    decoded.l.map((layout) => layout[4]),
+    ["archer", "wizard", "original"]
+  );
+});
+
+test("TH19 share links default old layouts without a defender choice to Barbarian Hall", () => {
+  const token = encodeSharedStrategySet(
+    [base("loot", "TH19"), base("war", "TH19"), base("balanced", "TH19")],
+    "loot"
+  );
+  const decoded = decodeSharedStrategySet(token);
+  assert.deepEqual(decoded.l.map((layout) => layout[4]), ["barbarian", "barbarian", "barbarian"]);
+});
+
+test("non-TH19 layouts cannot export a Town Hall defender mode", () => {
+  const invalid = base("loot", "TH13");
+  invalid.townHallDefender = "wizard";
+  assert.throws(
+    () => encodeSharedStrategySet([invalid, base("war"), base("balanced")], "loot"),
+    /only available at TH19/
+  );
+});
