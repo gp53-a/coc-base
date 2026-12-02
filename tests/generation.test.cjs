@@ -32,7 +32,18 @@ test("Home Village building catalog has unique, structurally valid records", () 
       `${building.name} must have two valid footprint dimensions or two null dimensions`
     );
 
-    test("attack-path pressure counts the minimum wall breaches from the outer edge", () => {
+
+
+for (const townHall of TOWN_HALL_LEVELS) {
+      assert.ok(
+        Number.isInteger(building.count[townHall]) && building.count[townHall] >= 0,
+        `${building.name} has an invalid count for ${townHall}`
+      );
+    }
+  }
+});
+
+test("attack-path pressure counts the minimum wall breaches from the outer edge", () => {
   const walls = [];
   const addRing = (minimum, maximum, prefix) => {
     for (let x = minimum; x <= maximum; x++) {
@@ -76,15 +87,6 @@ test("Home Village building catalog has unique, structurally valid records", () 
 
   assert.equal(protectedPressure, 0.5, "Two closed wall rings require two breaches");
   assert.equal(openPressure, 0, "An open layout has no wall breaches to make");
-});
-
-for (const townHall of TOWN_HALL_LEVELS) {
-      assert.ok(
-        Number.isInteger(building.count[townHall]) && building.count[townHall] >= 0,
-        `${building.name} has an invalid count for ${townHall}`
-      );
-    }
-  }
 });
 
 test("TH19 Guardian Shrine has its documented footprint", () => {
