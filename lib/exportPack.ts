@@ -90,6 +90,26 @@ async function renderBasePng(base: GeneratedBase): Promise<Uint8Array> {
       const label = building.name.length > 13 ? building.name.slice(0, 12) + "…" : building.name;
       context.fillText(label, x + width / 2, y + height / 2, width - 4);
     }
+
+    if (building.buildingId === "air_sweeper" || building.buildingId === "firespitter") {
+      const direction = (building.rotation ?? 0) * Math.PI / 180;
+      const arrowLength = Math.max(5, Math.min(width, height) * 0.38);
+      context.save();
+      context.translate(x + width / 2, y + height / 2);
+      context.rotate(direction);
+      context.strokeStyle = "#fff5d9";
+      context.lineWidth = 1.8;
+      context.lineCap = "round";
+      context.lineJoin = "round";
+      context.beginPath();
+      context.moveTo(0, arrowLength * 0.48);
+      context.lineTo(0, -arrowLength * 0.42);
+      context.moveTo(-arrowLength * 0.22, -arrowLength * 0.12);
+      context.lineTo(0, -arrowLength * 0.42);
+      context.lineTo(arrowLength * 0.22, -arrowLength * 0.12);
+      context.stroke();
+      context.restore();
+    }
   }
 
   context.strokeStyle = "rgba(227, 211, 171, .8)";
