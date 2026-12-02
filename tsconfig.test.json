@@ -12,9 +12,14 @@
   "include": [
     "types.ts",
     "lib/generator.ts",
+    "lib/grid.ts",
     "lib/scoring.ts",
     "lib/validation.ts",
     "data/buildings.json"
   ],
-  "exclude": ["node_modules", ".next", ".test-dist"]
+  "exclude": [
+    "node_modules",
+    ".next",
+    ".test-dist"
+  ]
 }
