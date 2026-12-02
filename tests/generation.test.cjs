@@ -185,6 +185,75 @@ test("Air Sweeper support depends on facing direction and never counts as damage
   assert.equal(calculateAirSweeperSupport([], [northFacingSweeper]), 0);
 });
 
+
+test("TH17-TH19 merged-defense counts follow the fully merged catalog convention", () => {
+  const byId = (id) => rawDataset.buildings.find((building) => building.id === id);
+  const count = (id, townHall) => byId(id).count[townHall];
+
+  // TH17 merge conversions.
+  assert.equal(count("cannon", "TH17"), 0);
+  assert.equal(count("ricochet_cannon", "TH17"), 3);
+  assert.equal(count("archer_tower", "TH17"), 2);
+  assert.equal(count("multi_archer_tower", "TH17"), 3);
+  assert.equal(count("multi_gear_tower", "TH17"), 1);
+  assert.equal(count("eagle_artillery", "TH17"), 0);
+
+  // TH18 Wizard Tower conversions and new defensive structures.
+  assert.equal(count("wizard_tower", "TH18"), 2);
+  assert.equal(count("super_wizard_tower", "TH18"), 2);
+  assert.equal(count("revenge_tower", "TH18"), 1);
+
+  // TH19 Firecracker merges consume both remaining Archer Towers and Scattershots.
+  assert.equal(count("archer_tower", "TH19"), 0);
+  assert.equal(count("scattershot", "TH19"), 0);
+  assert.equal(count("firecracker_tower", "TH19"), 2);
+});
+
+test("TH19 catalogue additions match the Clash of Titans release notes", () => {
+  const byId = (id) => rawDataset.buildings.find((building) => building.id === id);
+  assert.equal(byId("air_defense").count.TH19, 5);
+  assert.equal(byId("spring_trap").count.TH19, 10);
+  assert.equal(byId("wall").count.TH19, 350);
+  assert.equal(byId("spiky_tower").count.TH19, 2);
+  assert.equal(byId("firecracker_tower").count.TH19, 2);
+  assert.equal(byId("guardian_shrine").count.TH19, 1);
+  assert.equal(byId("guardian_shrine").width, 3);
+  assert.equal(byId("guardian_shrine").height, 3);
+  assert.equal(byId("squad_barracks").count.TH19, 1);
+});
+
+test("Squad Barracks is one 3x3 Home Village building from TH8 through TH19", () => {
+  const barracks = rawDataset.buildings.find((building) => building.id === "squad_barracks");
+  assert.ok(barracks);
+  assert.equal(barracks.width, 3);
+  assert.equal(barracks.height, 3);
+  assert.equal(barracks.count.TH7, 0);
+  for (const townHall of TOWN_HALL_LEVELS.slice(1)) {
+    assert.equal(barracks.count[townHall], 1, `Expected one Squad Barracks at ${townHall}`);
+  }
+  assert.ok(
+    barracks.sources.some((source) => source.includes("supercell.com")),
+    "Squad Barracks must cite the official Clash of Titans release notes"
+  );
+});
+
+test("Crafting Station documentation distinguishes target modes by selected defense", () => {
+  const station = rawDataset.buildings.find((building) => building.id === "crafting_station");
+  assert.ok(station);
+  assert.equal(station.count.TH11, 1);
+  assert.equal(station.count.TH19, 1);
+  assert.equal(station.targets, "both", "targets represents the union of available phase modes");
+  assert.ok(station.specialNotes.some((note) => /Cake-A-Pult targets ground only/.test(note)));
+  assert.ok(station.specialNotes.some((note) => /union of possible target modes/.test(note)));
+});
+
+test("Firecracker Tower notes use the official impact and spark description", () => {
+  const tower = rawDataset.buildings.find((building) => building.id === "firecracker_tower");
+  assert.ok(tower.specialNotes.some((note) => /splash on impact and spray sparks behind the target/.test(note)));
+  assert.ok(!tower.specialNotes.some((note) => /90-degree cone up to 5 tiles/.test(note)),
+    "Do not treat unverified spark geometry as a documented game stat");
+});
+
 test("TH19 Guardian Shrine has its documented footprint", () => {
   const shrine = rawDataset.buildings.find((building) => building.id === "guardian_shrine");
   assert.ok(shrine, "Guardian Shrine must exist in the Home Village catalog");
