@@ -368,10 +368,14 @@ export async function downloadExportPack(bases: GeneratedBase[]): Promise<void> 
 
   const summary = bases.map((base) => {
     const warningText = base.warnings.length ? base.warnings.join("; ") : "None";
+    const defenderText = base.th === "TH19"
+      ? `Town Hall defender: ${base.townHallDefender ?? "barbarian"}`
+      : "";
     return [
       STRATEGY_NAMES[base.type],
       `Score: ${base.score}/100`,
       `Placed buildings: ${base.buildings.length}`,
+      ...(defenderText ? [defenderText] : []),
       `Warnings: ${warningText}`,
     ].join("\n");
   }).join("\n\n");
@@ -385,6 +389,7 @@ export async function downloadExportPack(bases: GeneratedBase[]): Promise<void> 
     "- clash-lab-export.json: all three layouts in one JSON backup. Use Import JSON in Clash Lab to reopen it.",
     "- building-coordinate-sheet.csv: building positions, grouped wall runs and directional defense headings for all three strategies.",
     "- Direction headings are compass degrees: 0° north, increasing clockwise.",
+    "- At TH19, each layout stores its own Town Hall defender choice (Original, Barbarian Hall, Archer Hall or Wizard Hall). Archer/Wizard require level 15 in-game.",
     "- Each strategy folder contains a PNG preview and its individual JSON layout.",
     "",
     "HOW TO READ THE COORDINATES",

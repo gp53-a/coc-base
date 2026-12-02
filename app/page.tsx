@@ -7,6 +7,7 @@ import { moveBuilding, placeBuilding, removeBuilding, rotateDirectionalBuilding 
 import { getBuildingCompleteness, scoreEditedBase } from "@/lib/scoring";
 import BaseCanvas from "@/components/BaseCanvas";
 import { generateBases } from "@/lib/generator";
+import { normalizeTownHallDefender, TOWN_HALL_DEFENDER_OPTIONS } from "@/lib/townHallDefenders";
 import { TOWN_HALL_LEVELS } from "@/types";
 import { downloadExportPack, downloadLayoutJson, downloadLayoutPng } from "@/lib/exportPack";
 import {
@@ -16,7 +17,7 @@ import {
 } from "@/lib/savedLayouts";
 import type { SavedLayoutSet } from "@/lib/savedLayouts";
 import { decodeSharedStrategySet, encodeSharedStrategySet } from "@/lib/share";
-import type { Base, BaseType, BuildingCategory, BuildingDef, BuildingRotation, BuildingsDataset, GeneratedBase, TownHallLevel } from "@/types";
+import type { Base, BaseType, BuildingCategory, BuildingDef, BuildingRotation, BuildingsDataset, GeneratedBase, TownHallDefender, TownHallLevel } from "@/types";
 
 const buildingDataset = rawBuildingData as unknown as BuildingsDataset;
 
@@ -122,11 +123,13 @@ function normalizeImportedLayout(value: unknown): GeneratedBase {
     throw new Error("A valid layout must contain exactly one Town Hall.");
   }
 
+  const townHallDefender = normalizeTownHallDefender(townHall, candidate.townHallDefender);
   const base: Base = {
     th: townHall,
     type: candidate.type,
     grid: candidate.grid,
     buildings,
+    ...(townHallDefender ? { townHallDefender } : {}),
   };
   const completeness = getBuildingCompleteness(base);
   return {
@@ -242,10 +245,10 @@ export default function Home() {
       }
 
       const imported = payload.l.map((entry, layoutIndex) => {
-        if (!Array.isArray(entry) || entry.length !== 4) {
+        if (!Array.isArray(entry) || (entry.length !== 4 && entry.length !== 5)) {
           throw new Error("The shared link contains an invalid strategy layout.");
         }
-        const [thValue, typeValue, gridValue, rawBuildings] = entry;
+        const [thValue, typeValue, gridValue, rawBuildings, townHallDefender] = entry;
         if (
           typeof thValue !== "string" ||
           !TOWN_HALL_LEVELS.includes(thValue as TownHallLevel) ||
@@ -287,6 +290,7 @@ export default function Home() {
           type: typeValue as BaseType,
           grid: gridValue,
           buildings,
+          ...(townHallDefender === undefined ? {} : { townHallDefender: townHallDefender as TownHallDefender }),
         });
       });
 
@@ -587,6 +591,17 @@ export default function Home() {
       applyBaseEdit(updated);
     } catch (err) {
       setEditError(err instanceof Error ? err.message : "Could not rotate this defense.");
+    }
+  }
+
+  function handleTownHallDefenderChange(value: TownHallDefender) {
+    if (!activeBase || activeBase.th !== "TH19") return;
+    try {
+      const townHallDefender = normalizeTownHallDefender("TH19", value);
+      if (!townHallDefender) return;
+      applyBaseEdit({ ...activeBase, townHallDefender });
+    } catch (err) {
+      setEditError(err instanceof Error ? err.message : "Could not update the Town Hall defender.");
     }
   }
 
@@ -952,6 +967,27 @@ export default function Home() {
                     <div className="stat-tile"><span>Missing</span><strong>{activeCompleteness?.missing ?? "—"}</strong></div>
                     <div className="stat-tile"><span>Grid size</span><strong>{activeBase.grid} × {activeBase.grid}</strong></div>
                   </div>
+                  {activeBase.th === "TH19" && (
+                    <div className="mt-4 rounded-lg border border-white/10 bg-black/10 p-3">
+                      <label className="block">
+                        <span className="text-xs font-semibold text-stone-200">Town Hall defender · this layout</span>
+                        <select
+                          className="control-select mt-2 w-full"
+                          value={activeBase.townHallDefender ?? "barbarian"}
+                          onChange={(event) => handleTownHallDefenderChange(event.target.value as TownHallDefender)}
+                        >
+                          {TOWN_HALL_DEFENDER_OPTIONS.map((option) => (
+                            <option key={option.value} value={option.value}>{option.label}</option>
+                          ))}
+                        </select>
+                      </label>
+                      <p className="mt-2 text-[10px] leading-4 text-stone-500">
+                        {TOWN_HALL_DEFENDER_OPTIONS.find((option) => option.value === (activeBase.townHallDefender ?? "barbarian"))?.requirement}
+                        {". "}Archer and Wizard options require level 15 in-game. This choice is saved per strategy layout.
+                      </p>
+                      <p className="mt-1 text-[10px] leading-4 text-stone-600">This setting is stored with the layout and is not included in the geometry score.</p>
+                    </div>
+                  )}
                 </>
               ) : (
                 <div className="mt-5 rounded-lg border border-dashed border-white/10 p-5 text-center">

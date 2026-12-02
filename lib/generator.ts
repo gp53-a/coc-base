@@ -15,6 +15,7 @@ import type {
 
 import { scoreBase } from "./scoring";
 import { validateGeneratedBases } from "./validation";
+import { normalizeTownHallDefender } from "./townHallDefenders";
 
 const GRID_SIZE = 44;
 const CANDIDATES_PER_STRATEGY = 200;
@@ -816,11 +817,13 @@ function buildCandidate(
   type: BaseType
 ): GeneratedBase {
 
+  const townHallDefender = normalizeTownHallDefender(th, undefined);
   const base: Base = {
     th,
     type,
     grid: GRID_SIZE,
     buildings: [],
+    ...(townHallDefender ? { townHallDefender } : {}),
   };
 
   const occupied = new Uint8Array(

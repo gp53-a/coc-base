@@ -17,7 +17,8 @@
     "lib/validation.ts",
     "data/buildings.json",
     "lib/savedLayouts.ts",
-    "lib/share.ts"
+    "lib/share.ts",
+    "lib/townHallDefenders.ts"
   ],
   "exclude": [
     "node_modules",

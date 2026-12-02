@@ -1,5 +1,7 @@
 import rawBuildingData from "../data/buildings.json";
 
+import { normalizeTownHallDefender } from "./townHallDefenders";
+
 import type {
   Base,
   BaseType,
@@ -23,6 +25,12 @@ export function validateBase(base: Base): string[] {
   if (!Number.isInteger(base.grid) || base.grid <= 0) {
     issues.push("Grid size must be a positive whole number.");
     return issues;
+  }
+
+  try {
+    normalizeTownHallDefender(base.th, base.townHallDefender);
+  } catch (error) {
+    issues.push(error instanceof Error ? error.message : "Town Hall defender mode is invalid.");
   }
 
   const townHallCount = base.buildings.filter(

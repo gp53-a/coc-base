@@ -78,6 +78,9 @@ export type BaseType =
 // Building facing direction. Zero degrees points north and values increase clockwise.
 export type BuildingRotation = 0 | 45 | 90 | 135 | 180 | 225 | 270 | 315;
 
+// Town Hall 19 defender appearance and garrison choice, saved independently per layout.
+export type TownHallDefender = "original" | "barbarian" | "archer" | "wizard";
+
 // An individual building placed on the grid.
 export interface PlacedBuilding {
   id: string;
@@ -98,6 +101,7 @@ export interface Base {
   type: BaseType;
   grid: number;
   buildings: PlacedBuilding[];
+  townHallDefender?: TownHallDefender;
 }
 export interface GeneratedBase extends Base {
   score: number;
