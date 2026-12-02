@@ -9,6 +9,12 @@ import BaseCanvas from "@/components/BaseCanvas";
 import { generateBases } from "@/lib/generator";
 import { TOWN_HALL_LEVELS } from "@/types";
 import { downloadExportPack, downloadLayoutJson } from "@/lib/exportPack";
+import {
+  parseSavedLayoutSets,
+  SAVED_LAYOUTS_STORAGE_KEY,
+  serializeSavedLayoutSets,
+} from "@/lib/savedLayouts";
+import type { SavedLayoutSet } from "@/lib/savedLayouts";
 import type { Base, BaseType, BuildingCategory, BuildingDef, BuildingsDataset, GeneratedBase, TownHallLevel } from "@/types";
 
 const buildingDataset = rawBuildingData as unknown as BuildingsDataset;
@@ -140,6 +146,12 @@ export default function Home() {
   const [exportingPack, setExportingPack] = useState(false);
   const [importMessage, setImportMessage] = useState("");
   const [importFileError, setImportFileError] = useState("");
+  const [savedLayouts, setSavedLayouts] = useState<SavedLayoutSet[]>([]);
+  const [savedSetName, setSavedSetName] = useState("");
+  const [savedSetMessage, setSavedSetMessage] = useState("");
+  const [savedSetError, setSavedSetError] = useState("");
+  const [savedStorageReady, setSavedStorageReady] = useState(false);
+  const [savedStorageAvailable, setSavedStorageAvailable] = useState(true);
   const importFileRef = useRef<HTMLInputElement>(null);
 
   const activeBase = useMemo(() => results.find((base) => base.type === activeType), [results, activeType]);
@@ -152,6 +164,48 @@ export default function Home() {
     setEditY(activeBuilding ? String(activeBuilding.y) : "");
     setEditError("");
   }, [activeBuilding?.id, activeBuilding?.x, activeBuilding?.y]);
+
+  const hasCompleteStrategySet = useMemo(() => {
+    if (results.length !== 3) return false;
+    const townHalls = new Set(results.map((base) => base.th));
+    return townHalls.size === 1 &&
+      strategies.every((strategy) => results.filter((base) => base.type === strategy.id).length === 1);
+  }, [results]);
+
+  useEffect(() => {
+    try {
+      const stored = window.localStorage.getItem(SAVED_LAYOUTS_STORAGE_KEY);
+      if (stored) {
+        setSavedLayouts(parseSavedLayoutSets(stored, normalizeImportedLayout));
+      }
+    } catch (err) {
+      setSavedStorageAvailable(false);
+      setSavedSetError(
+        err instanceof Error
+          ? `Could not read saved layouts: ${err.message}`
+          : "Could not read saved layouts from this browser."
+      );
+    } finally {
+      setSavedStorageReady(true);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!savedStorageReady || !savedStorageAvailable) return;
+    try {
+      window.localStorage.setItem(
+        SAVED_LAYOUTS_STORAGE_KEY,
+        serializeSavedLayoutSets(savedLayouts)
+      );
+    } catch (err) {
+      setSavedStorageAvailable(false);
+      setSavedSetError(
+        err instanceof Error
+          ? `Could not store saved layouts: ${err.message}`
+          : "Could not store saved layouts in this browser."
+      );
+    }
+  }, [savedLayouts, savedStorageReady, savedStorageAvailable]);
 
   const activeCompleteness = useMemo(() => activeBase ? getBuildingCompleteness(activeBase) : null, [activeBase]);
 
@@ -266,6 +320,84 @@ export default function Home() {
     } finally {
       input.value = "";
     }
+  }
+
+  function handleSaveStrategySet() {
+    if (!hasCompleteStrategySet) {
+      setSavedSetError("Generate all three strategies before saving a strategy set.");
+      setSavedSetMessage("");
+      return;
+    }
+
+    const now = new Date().toISOString();
+    const name = (savedSetName.trim() || `${results[0].th} strategy set`).slice(0, 60);
+    const saved: SavedLayoutSet = {
+      id: crypto.randomUUID(),
+      name,
+      townHall: results[0].th,
+      createdAt: now,
+      updatedAt: now,
+      favorite: false,
+      layouts: results.map((base) => ({
+        ...base,
+        buildings: base.buildings.map((building) => ({ ...building })),
+      })),
+    };
+
+    setSavedLayouts((current) => [saved, ...current].slice(0, 30));
+    setSavedSetName("");
+    setSavedSetError("");
+    setSavedSetMessage(`Saved "${name}" in this browser.`);
+  }
+
+  function handleLoadStrategySet(saved: SavedLayoutSet) {
+    try {
+      const restored = saved.layouts.map(normalizeImportedLayout);
+      if (restored.length !== 3 || new Set(restored.map((base) => base.type)).size !== 3) {
+        throw new Error("This saved set no longer contains one layout per strategy.");
+      }
+      if (restored.some((base) => base.th !== saved.townHall)) {
+        throw new Error("This saved set contains a different Town Hall level.");
+      }
+
+      const strategyOrder: BaseType[] = ["loot", "war", "balanced"];
+      restored.sort((a, b) => strategyOrder.indexOf(a.type) - strategyOrder.indexOf(b.type));
+      setResults(restored);
+      setOriginalResults(restored);
+      setUndoStack([]);
+      setTownHall(saved.townHall);
+      setActiveType("loot");
+      setSelectedBuildingId(null);
+      setBuildingToPlaceId(null);
+      setWallPaintMode(null);
+      wallStrokeBaseRef.current = null;
+      setSearchTerm("");
+      setEditError("");
+      setSavedSetError("");
+      setSavedSetMessage(`Loaded "${saved.name}".`);
+    } catch (err) {
+      setSavedSetError(err instanceof Error ? err.message : "Could not load this saved strategy set.");
+      setSavedSetMessage("");
+    }
+  }
+
+  function handleToggleSavedFavourite(id: string) {
+    setSavedLayouts((current) =>
+      current.map((saved) =>
+        saved.id === id
+          ? { ...saved, favorite: !saved.favorite, updatedAt: new Date().toISOString() }
+          : saved
+      )
+    );
+    setSavedSetMessage("Favourite status updated.");
+    setSavedSetError("");
+  }
+
+  function handleDeleteSavedSet(id: string) {
+    const removed = savedLayouts.find((saved) => saved.id === id);
+    setSavedLayouts((current) => current.filter((saved) => saved.id !== id));
+    setSavedSetMessage(removed ? `Deleted "${removed.name}".` : "Saved set deleted.");
+    setSavedSetError("");
   }
 
   function applyBaseEdit(nextBase: Base, recordUndo = true): GeneratedBase {
