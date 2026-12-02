@@ -793,7 +793,7 @@ export default function Home() {
               {results.length > 0 && <span className="rounded-full border border-white/10 px-3 py-1 text-[11px] text-stone-400">3 layouts ready</span>}
             </div>
 
-            <div className="grid gap-2 sm:grid-cols-3">
+            <div className="strategy-grid grid gap-2 sm:grid-cols-3">
               {strategies.map((strategy, index) => {
                 const result = results.find((base) => base.type === strategy.id);
                 const selected = activeType === strategy.id;
@@ -803,8 +803,8 @@ export default function Home() {
                       <span className={`strategy-icon strategy-${strategy.accent}`}>{strategy.icon}</span>
                       <span className="text-[10px] font-semibold tracking-widest text-stone-500">0{index + 1}</span>
                     </div>
-                    <span className="mt-3 block text-sm font-semibold text-white">{strategy.title}</span>
-                    <span className="mt-1 block text-xs text-stone-500">{result ? `Score · ${result.score}/100` : strategy.short + " STRATEGY"}</span>
+                    <span className="mt-3 block text-xs font-semibold text-white sm:text-sm">{strategy.title}</span>
+                    <span className="mt-1 block text-[9px] text-stone-500 sm:text-xs">{result ? `Score · ${result.score}/100` : strategy.short + " STRATEGY"}</span>
                   </button>
                 );
               })}
@@ -859,10 +859,10 @@ export default function Home() {
                   <p className="text-sm font-semibold text-white">{activeBase ? activeStrategy.title : "Village preview"}</p>
                   <p className="mt-0.5 text-xs text-stone-500">{activeBase ? `${activeBase.th} · ${activeBase.buildings.length} placed buildings` : `Select ${townHall} and generate your first layouts`}</p>
                 </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <button className="tool-button" onClick={() => setZoom((value) => Math.max(70, value - 10))} disabled={!activeBase || zoom <= 70} aria-label="Zoom out">−</button>
+                <div className="canvas-toolbar flex flex-wrap items-center gap-2" role="group" aria-label="Base canvas controls">
+                  <button className="tool-button" onClick={() => setZoom((value) => Math.max(70, value - 10))} disabled={!activeBase || zoom <= 70} aria-label="Zoom out" title="Zoom out">−</button>
                   <span className="min-w-12 text-center text-[11px] tabular-nums text-stone-400">{zoom}%</span>
-                  <button className="tool-button" onClick={() => setZoom((value) => Math.min(140, value + 10))} disabled={!activeBase || zoom >= 140} aria-label="Zoom in">+</button>
+                  <button className="tool-button" onClick={() => setZoom((value) => Math.min(140, value + 10))} disabled={!activeBase || zoom >= 140} aria-label="Zoom in" title="Zoom in">+</button>
                   <button className="tool-button" onClick={handleUndo} disabled={!activeBase || undoStack.length === 0}>Undo</button>
                   <button
                     className={`tool-button tool-toggle ${wallPaintMode === "paint" ? "is-on" : ""}`}
@@ -925,7 +925,7 @@ export default function Home() {
                 )}
               </div>
 
-              <div className="flex flex-wrap gap-2 border-t border-white/10 px-4 py-3 sm:px-5">
+              <div className="category-toolbar flex flex-wrap gap-2 border-t border-white/10 px-4 py-3 sm:px-5" role="group" aria-label="Building category visibility filters">
                 {categories.map((category) => {
                   const enabled = visibleCategories.includes(category.id);
                   return (
