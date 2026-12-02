@@ -66,6 +66,8 @@ interface Point {
 interface DefenseProfile {
   range: number;
   targets: "ground" | "air" | "both";
+  direction?: number;
+  arcWidth?: number;
 }
 
 function getCenter(building: PlacedBuilding): Point {
@@ -83,15 +85,23 @@ function clamp(value: number): number {
   return Math.max(0, Math.min(1, value));
 }
 
-// Use only defenses with known, non-directional range profiles.
-// Firespitter is deliberately excluded until building rotation is represented
-// in the layout model. Spiky Tower is reactive, not a ranged attacker.
-// Crafting Station has phase-dependent defenses and no fixed range in the dataset.
+// Air Sweepers push air troops but do not deal direct damage, so they are
+// not counted as damage coverage. Firespitters have a 150-degree directional
+// attack arc and are scored only when the target lies inside their facing.
 function getDefenseProfile(
   building: PlacedBuilding,
   base: Base
 ): DefenseProfile | null {
-  if (building.buildingId === "firespitter") return null;
+  if (building.buildingId === "air_sweeper") return null;
+
+  if (building.buildingId === "firespitter") {
+    return {
+      range: 16,
+      targets: "both",
+      direction: building.rotation ?? 0,
+      arcWidth: 150,
+    };
+  }
 
   // Town Hall weapons existed at TH12-TH16. The TH17 range is unverified,
   // while TH18-TH19 use different defensive mechanics.
@@ -112,6 +122,26 @@ function getDefenseProfile(
     range: definition.range,
     targets: definition.targets,
   };
+}
+
+// Orientation uses compass degrees: 0° north, increasing clockwise.
+export function isWithinFiringArc(
+  origin: Point,
+  target: Point,
+  directionDegrees: number,
+  arcWidthDegrees: number
+): boolean {
+  const dx = target.x - origin.x;
+  const dy = target.y - origin.y;
+  if (dx === 0 && dy === 0) return true;
+
+  const bearing = (
+    Math.atan2(dy, dx) * 180 / Math.PI + 90 + 360
+  ) % 360;
+  const direction = ((directionDegrees % 360) + 360) % 360;
+  const difference = Math.abs(bearing - direction);
+  const smallestDifference = Math.min(difference, 360 - difference);
+  return smallestDifference <= arcWidthDegrees / 2;
 }
 
 function canTargetMode(
@@ -143,9 +173,23 @@ function calculateCoverage(
       const profile = getDefenseProfile(defense, base);
       if (!profile || !canTargetMode(profile, mode)) continue;
 
-      if (distance(targetCenter, getCenter(defense)) <= profile.range) {
-        coveringDefenses++;
+      const defenseCenter = getCenter(defense);
+      if (distance(targetCenter, defenseCenter) > profile.range) continue;
+
+      if (
+        profile.direction !== undefined &&
+        profile.arcWidth !== undefined &&
+        !isWithinFiringArc(
+          defenseCenter,
+          targetCenter,
+          profile.direction,
+          profile.arcWidth
+        )
+      ) {
+        continue;
       }
+
+      coveringDefenses++;
     }
 
     totalScore += clamp(coveringDefenses / 4);
