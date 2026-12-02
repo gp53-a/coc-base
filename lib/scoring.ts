@@ -737,6 +737,7 @@ export function scoreBase(
         townHallGroundIsolation * weights.townHallGroundIsolation +
         townHallGroundCoverage * weights.townHallGroundCoverage +
         townHallAirCoverage * weights.townHallAirCoverage +
+        townHallAirSweeperSupport * weights.townHallAirSweeperSupport +
         townHallAttackPath * weights.townHallAttackPath +
         trapPositioning * weights.trapPositioning +
         defenseSpread * weights.defenseSpread +
@@ -751,10 +752,12 @@ export function scoreBase(
         storageGroundIsolation * weights.storageGroundIsolation +
         storageGroundCoverage * weights.storageGroundCoverage +
         storageAirCoverage * weights.storageAirCoverage +
+        storageAirSweeperSupport * weights.storageAirSweeperSupport +
         storageAttackPath * weights.storageAttackPath +
         townHallGroundIsolation * weights.townHallGroundIsolation +
         townHallGroundCoverage * weights.townHallGroundCoverage +
         townHallAirCoverage * weights.townHallAirCoverage +
+        townHallAirSweeperSupport * weights.townHallAirSweeperSupport +
         townHallAttackPath * weights.townHallAttackPath +
         trapPositioning * weights.trapPositioning +
         storageSpacing * weights.storageSpacing +
