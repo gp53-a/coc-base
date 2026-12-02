@@ -52,14 +52,31 @@ interface InstanceData {
   }[];
 }
 
-// Create a shuffled copy of an array.
-function shuffle<T>(items: T[]): T[] {
+type RandomSource = () => number;
+
+// Use a run-local PRNG when a seed is supplied. The default path deliberately
+// keeps Math.random so normal app generations remain fresh and unpredictable.
+function createRandomSource(seed?: number): RandomSource {
+  if (seed === undefined) return Math.random;
+
+  let state = seed >>> 0;
+  return () => {
+    state = (state + 0x6d2b79f5) >>> 0;
+    let value = state;
+    value = Math.imul(value ^ (value >>> 15), value | 1);
+    value ^= value + Math.imul(value ^ (value >>> 7), value | 61);
+    return ((value ^ (value >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+// Create a shuffled copy of an array using the generation run's random source.
+function shuffle<T>(items: T[], random: RandomSource): T[] {
 
   const result = [...items];
 
   for (let i = result.length - 1; i > 0; i--) {
 
-    const j = Math.floor(Math.random() * (i + 1));
+    const j = Math.floor(random() * (i + 1));
 
     [result[i], result[j]] = [
       result[j],
@@ -226,7 +243,8 @@ function getTargetRadius(
 function findPosition(
   definition: BuildingDef,
   type: BaseType,
-  occupied: Uint8Array
+  occupied: Uint8Array,
+  random: RandomSource
 ): Position | null {
 
   const width = definition.width!;
@@ -237,7 +255,7 @@ function findPosition(
     Math.min(
       22,
       getTargetRadius(definition, type) +
-      (Math.random() - 0.5) * 3
+      (random() - 0.5) * 3
     )
   );
 
@@ -248,11 +266,11 @@ function findPosition(
   for (let attempt = 0; attempt < 64; attempt++) {
 
     const x = Math.floor(
-      Math.random() * (GRID_SIZE - width + 1)
+      random() * (GRID_SIZE - width + 1)
     );
 
     const y = Math.floor(
-      Math.random() * (GRID_SIZE - height + 1)
+      random() * (GRID_SIZE - height + 1)
     );
 
     if (
@@ -277,7 +295,7 @@ function findPosition(
 
     const cost =
       Math.abs(currentRadius - targetRadius) +
-      Math.random() * 2;
+      random() * 2;
 
     if (cost < bestCost) {
 
@@ -445,13 +463,15 @@ function orientDirectionalDefenses(base: Base): void {
 function tryPlace(
   base: Base,
   occupied: Uint8Array,
-  instance: BuildingInstance
+  instance: BuildingInstance,
+  random: RandomSource
 ): boolean {
 
   const position = findPosition(
     instance.definition,
     base.type,
-    occupied
+    occupied,
+    random
   );
 
   if (!position) return false;
@@ -548,7 +568,8 @@ function getTrapPositionCost(
   height: number,
   anchors: Array<{ building: PlacedBuilding; priority: number }>,
   sectorCounts: number[],
-  targetRadius: number
+  targetRadius: number,
+  random: RandomSource
 ): number {
   const center = { x: position.x + width / 2, y: position.y + height / 2 };
   const nearestEntry = TRAP_ENTRY_POINTS.reduce((best, entry) =>
@@ -574,7 +595,7 @@ function getTrapPositionCost(
   return (Number.isFinite(bestAnchorCost) ? bestAnchorCost : 12) +
     Math.abs(radius - targetRadius) * 0.18 +
     sectorPenalty +
-    Math.random() * 0.7;
+    random() * 0.7;
 }
 
 // Place traps near likely entry paths to the strategy's important buildings.
@@ -583,7 +604,8 @@ function findTrapPosition(
   instance: BuildingInstance,
   base: Base,
   occupied: Uint8Array,
-  sectorCounts: number[]
+  sectorCounts: number[],
+  random: RandomSource
 ): Position | null {
   const definition = instance.definition;
   const width = definition.width;
@@ -598,7 +620,7 @@ function findTrapPosition(
   const consider = (x: number, y: number) => {
     if (!canOccupy(occupied, x, y, width, height)) return;
     const cost = getTrapPositionCost(
-      { x, y }, width, height, anchors, sectorCounts, targetRadius
+      { x, y }, width, height, anchors, sectorCounts, targetRadius, random
     );
     if (cost < bestCost) {
       bestCost = cost;
@@ -609,8 +631,8 @@ function findTrapPosition(
   // Random sampling keeps candidate generation responsive. A complete scan
   // is the fallback when this sample cannot find a free footprint.
   for (let attempt = 0; attempt < 96; attempt++) {
-    const x = Math.floor(Math.random() * (GRID_SIZE - width + 1));
-    const y = Math.floor(Math.random() * (GRID_SIZE - height + 1));
+    const x = Math.floor(random() * (GRID_SIZE - width + 1));
+    const y = Math.floor(random() * (GRID_SIZE - height + 1));
     consider(x, y);
   }
 
@@ -628,9 +650,10 @@ function tryPlaceTrap(
   base: Base,
   occupied: Uint8Array,
   instance: BuildingInstance,
-  sectorCounts: number[]
+  sectorCounts: number[],
+  random: RandomSource
 ): boolean {
-  const position = findTrapPosition(instance, base, occupied, sectorCounts);
+  const position = findTrapPosition(instance, base, occupied, sectorCounts, random);
   if (!position) return false;
   addBuilding(base, occupied, instance, position);
   const center = {
@@ -682,9 +705,9 @@ function getWallRadii(type: BaseType): number[] {
   return [7, 12, 17, 21];
 }
 
-function rotateRing(positions: Position[]): Position[] {
+function rotateRing(positions: Position[], random: RandomSource): Position[] {
   if (positions.length < 2) return positions;
-  const start = Math.floor(Math.random() * positions.length);
+  const start = Math.floor(random() * positions.length);
   return [...positions.slice(start), ...positions.slice(0, start)];
 }
 
@@ -737,7 +760,8 @@ function getCompartmentGroupCount(type: BaseType): number {
 function placeWalls(
   base: Base,
   occupied: Uint8Array,
-  wallInstances: BuildingInstance[]
+  wallInstances: BuildingInstance[],
+  random: RandomSource
 ): number {
   if (wallInstances.length === 0) return 0;
 
@@ -746,7 +770,7 @@ function placeWalls(
 
   for (let ringIndex = 0; ringIndex < radii.length; ringIndex++) {
     const radius = radii[ringIndex];
-    const ring = rotateRing(createSquareRing(radius));
+    const ring = rotateRing(createSquareRing(radius), random);
 
     for (const position of ring) {
       if (placedCount >= wallInstances.length) break;
@@ -814,7 +838,8 @@ function getCorePriority(
 // Build one randomized candidate.
 function buildCandidate(
   th: TownHallLevel,
-  type: BaseType
+  type: BaseType,
+  random: RandomSource
 ): GeneratedBase {
 
   const townHallDefender = normalizeTownHallDefender(th, undefined);
@@ -832,7 +857,7 @@ function buildCandidate(
 
   const data = createInstances(th);
 
-  const instances = shuffle(data.instances);
+  const instances = shuffle(data.instances, random);
 
   const core = instances
     .filter((item) =>
@@ -852,7 +877,8 @@ function buildCandidate(
   );
 
   const traps = shuffle(
-    instances.filter((item) => item.definition.category === "trap")
+    instances.filter((item) => item.definition.category === "trap"),
+    random
   );
 
   const remaining = shuffle(
@@ -864,7 +890,8 @@ function buildCandidate(
         item.definition.category !== "defense" &&
         item.definition.category !== "wall" &&
         item.definition.category !== "trap"
-    )
+    ),
+    random
   ).sort((a, b) =>
     (b.definition.width! * b.definition.height!) -
     (a.definition.width! * a.definition.height!)
@@ -880,13 +907,14 @@ function buildCandidate(
   unplacedCount += placeWalls(
     base,
     occupied,
-    walls
+    walls,
+    random
   );
 
   // Phase 2: Place the Town Hall, Clan Castle, storages and defenses
   // in the free compartments using their strategy-specific target radii.
   for (const instance of core) {
-    if (!tryPlace(base, occupied, instance)) {
+    if (!tryPlace(base, occupied, instance, random)) {
       unplacedCount++;
     }
   }
@@ -894,7 +922,7 @@ function buildCandidate(
   // Phase 3: Place larger resource, army and utility buildings before 1x1 traps
   // so small placements do not fragment the remaining grid.
   for (const instance of remaining) {
-    if (!tryPlace(base, occupied, instance)) {
+    if (!tryPlace(base, occupied, instance, random)) {
       unplacedCount++;
     }
   }
@@ -902,7 +930,7 @@ function buildCandidate(
   // Phase 4: Place traps along different approach sectors around priority targets.
   const trapSectorCounts = Array.from({ length: 8 }, () => 0);
   for (const instance of traps) {
-    if (!tryPlaceTrap(base, occupied, instance, trapSectorCounts)) {
+    if (!tryPlaceTrap(base, occupied, instance, trapSectorCounts, random)) {
       unplacedCount++;
     }
   }
@@ -953,7 +981,8 @@ function buildCandidate(
 // Generate one best result for each strategy.
 export async function generateBases(
   th: TownHallLevel,
-  candidatesPerStrategy = CANDIDATES_PER_STRATEGY
+  candidatesPerStrategy = CANDIDATES_PER_STRATEGY,
+  seed?: number
 ): Promise<GeneratedBase[]> {
   if (
     !Number.isInteger(candidatesPerStrategy) ||
@@ -963,9 +992,20 @@ export async function generateBases(
     throw new Error(`Candidate count must be a whole number between 1 and ${CANDIDATES_PER_STRATEGY}.`);
   }
 
+  if (seed !== undefined && !Number.isSafeInteger(seed)) {
+    throw new Error("Seed must be a safe whole number.");
+  }
+
   const results: GeneratedBase[] = [];
 
-  for (const strategy of STRATEGIES) {
+  for (let strategyIndex = 0; strategyIndex < STRATEGIES.length; strategyIndex++) {
+    const strategy = STRATEGIES[strategyIndex];
+    // Separate streams keep each strategy reproducible even if another
+    // strategy's implementation later consumes a different number of values.
+    const strategySeed = seed === undefined
+      ? undefined
+      : ((seed >>> 0) + strategyIndex) >>> 0;
+    const random = createRandomSource(strategySeed);
 
     let bestBase: GeneratedBase | null = null;
 
@@ -977,7 +1017,8 @@ export async function generateBases(
 
       const current = buildCandidate(
         th,
-        strategy
+        strategy,
+        random
       );
 
       if (
