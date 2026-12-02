@@ -102,6 +102,7 @@ export function placeBuilding(
     y,
     w: building.width!,
     h: building.height!,
+    ...(building.id === "air_sweeper" || building.id === "firespitter" ? { rotation: 0 as const } : {}),
   };
 
   // Return a new base without mutating the original.
