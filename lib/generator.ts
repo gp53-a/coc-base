@@ -5,6 +5,7 @@ import type {
   Base,
   BaseType,
   BuildingDef,
+  BuildingRotation,
   BuildingTarget,
   BuildingsDataset,
   GeneratedBase,
@@ -375,6 +376,66 @@ function addBuilding(
     h: height,
 
   });
+}
+
+// Aim Air Sweepers and Firespitters at the weighted centre of the final strategic core.
+ // Zero degrees points north; headings increase clockwise.
+function getDirectionalRotation(
+  base: Base,
+  building: PlacedBuilding,
+  targets: PlacedBuilding[]
+): BuildingRotation {
+  let weightedX = 0;
+  let weightedY = 0;
+  let totalWeight = 0;
+
+  for (const target of targets) {
+    let weight = 1;
+    if (base.type === "loot") {
+      weight = target.category === "storage" ? 3 :
+        target.buildingId === "town_hall" ? 1.5 : 1;
+    } else if (base.type === "war") {
+      weight = target.buildingId === "town_hall" ? 3 :
+        target.buildingId === "clan_castle" ? 1.5 : 0.5;
+    } else {
+      weight = target.buildingId === "town_hall" ? 2 :
+        target.buildingId === "clan_castle" ? 1 : 1.5;
+    }
+
+    weightedX += (target.x + target.w / 2) * weight;
+    weightedY += (target.y + target.h / 2) * weight;
+    totalWeight += weight;
+  }
+
+  if (totalWeight === 0) return 0;
+
+  const targetX = weightedX / totalWeight;
+  const targetY = weightedY / totalWeight;
+  const sourceX = building.x + building.w / 2;
+  const sourceY = building.y + building.h / 2;
+  const dx = targetX - sourceX;
+  const dy = targetY - sourceY;
+  if (dx === 0 && dy === 0) return 0;
+
+  const degrees = (Math.atan2(dx, -dy) * 180 / Math.PI + 360) % 360;
+  const step = building.buildingId === "air_sweeper" ? 45 : 90;
+  return (Math.round(degrees / step) * step % 360) as BuildingRotation;
+}
+
+function orientDirectionalDefenses(base: Base): void {
+  const targets = base.buildings.filter((building) =>
+    building.buildingId === "town_hall" ||
+    building.buildingId === "clan_castle" ||
+    building.category === "storage"
+  );
+  if (targets.length === 0) return;
+
+  for (const building of base.buildings) {
+    if (building.buildingId !== "air_sweeper" && building.buildingId !== "firespitter") {
+      continue;
+    }
+    building.rotation = getDirectionalRotation(base, building, targets);
+  }
 }
 
 // Place a building using its strategic radius.
@@ -840,6 +901,9 @@ function buildCandidate(
       unplacedCount++;
     }
   }
+
+  // All strategic targets now exist, so aim directional defenses using the final layout.
+  orientDirectionalDefenses(base);
 
   const warnings: string[] = [];
 
