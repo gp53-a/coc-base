@@ -166,6 +166,27 @@ export default function BaseCanvas({
         const label = building.name.length > 13 ? building.name.slice(0, 12) + "…" : building.name;
         ctx.fillText(label, x + width / 2, y + height / 2, width - 4);
       }
+
+      if (building.buildingId === "air_sweeper" || building.buildingId === "firespitter") {
+        const direction = (building.rotation ?? 0) * Math.PI / 180;
+        const arrowLength = Math.max(5, Math.min(width, height) * 0.38);
+        ctx.save();
+        ctx.translate(x + width / 2, y + height / 2);
+        ctx.rotate(direction);
+        ctx.strokeStyle = "#fff5d9";
+        ctx.fillStyle = "#fff5d9";
+        ctx.lineWidth = 1.8;
+        ctx.lineCap = "round";
+        ctx.lineJoin = "round";
+        ctx.beginPath();
+        ctx.moveTo(0, arrowLength * 0.48);
+        ctx.lineTo(0, -arrowLength * 0.42);
+        ctx.moveTo(-arrowLength * 0.22, -arrowLength * 0.12);
+        ctx.lineTo(0, -arrowLength * 0.42);
+        ctx.lineTo(arrowLength * 0.22, -arrowLength * 0.12);
+        ctx.stroke();
+        ctx.restore();
+      }
     }
 
     ctx.strokeStyle = "rgba(227, 211, 171, .8)";
