@@ -135,3 +135,17 @@ test("saved entries reject duplicate save identifiers", () => {
     /duplicate identifiers/
   );
 });
+
+
+test("saved TH19 strategy sets preserve separate Town Hall defender choices", () => {
+  const layouts = [layout("loot", "TH19"), layout("war", "TH19"), layout("balanced", "TH19")];
+  layouts[0].townHallDefender = "archer";
+  layouts[1].townHallDefender = "wizard";
+  layouts[2].townHallDefender = "original";
+  const source = [savedSet({ townHall: "TH19", layouts })];
+  const restored = parseSavedLayoutSets(serializeSavedLayoutSets(source), normalizeLayout);
+  assert.deepEqual(
+    restored[0].layouts.map((base) => base.townHallDefender),
+    ["archer", "wizard", "original"]
+  );
+});
