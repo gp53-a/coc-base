@@ -859,7 +859,7 @@ export default function Home() {
                   <p className="text-sm font-semibold text-white">{activeBase ? activeStrategy.title : "Village preview"}</p>
                   <p className="mt-0.5 text-xs text-stone-500">{activeBase ? `${activeBase.th} · ${activeBase.buildings.length} placed buildings` : `Select ${townHall} and generate your first layouts`}</p>
                 </div>
-                <div className="canvas-toolbar flex flex-wrap items-center gap-2" role="toolbar" aria-label="Base canvas controls">
+                <div className="canvas-toolbar flex flex-wrap items-center gap-2" role="group" aria-label="Base canvas controls">
                   <button className="tool-button" onClick={() => setZoom((value) => Math.max(70, value - 10))} disabled={!activeBase || zoom <= 70} aria-label="Zoom out" title="Zoom out">−</button>
                   <span className="min-w-12 text-center text-[11px] tabular-nums text-stone-400">{zoom}%</span>
                   <button className="tool-button" onClick={() => setZoom((value) => Math.min(140, value + 10))} disabled={!activeBase || zoom >= 140} aria-label="Zoom in" title="Zoom in">+</button>
