@@ -189,6 +189,8 @@ export default function Home() {
     setError("");
     setSelectedBuildingId(null);
     setSearchTerm("");
+    setWallPaintMode(null);
+    wallStrokeBaseRef.current = null;
     try {
       const generated = await generateBases(townHall);
       setResults(generated);
@@ -255,6 +257,8 @@ export default function Home() {
       setActiveType(imported[0].type);
       setSelectedBuildingId(null);
       setBuildingToPlaceId(null);
+      setWallPaintMode(null);
+      wallStrokeBaseRef.current = null;
       setSearchTerm("");
       setImportMessage(`Imported ${imported.length} layout${imported.length === 1 ? "" : "s"} successfully.`);
     } catch (err) {
@@ -423,6 +427,8 @@ export default function Home() {
     setActiveType(strategy);
     setSelectedBuildingId(null);
     setBuildingToPlaceId(null);
+    setWallPaintMode(null);
+    wallStrokeBaseRef.current = null;
     setSearchTerm("");
     setEditError("");
   }
