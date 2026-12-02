@@ -213,6 +213,12 @@ for (const townHall of TOWN_HALL_LEVELS) {
         `${townHall} ${base.type} score must be between 0 and 100`
       );
 
+      if (townHall === "TH19") {
+        assert.equal(base.townHallDefender, "barbarian", "TH19 generation should use the default Barbarian Hall");
+      } else {
+        assert.equal(base.townHallDefender, undefined, "Only TH19 layouts should store a Town Hall defender mode");
+      }
+
       const placedSweepers = base.buildings.filter((building) => building.buildingId === "air_sweeper");
       for (const sweeper of placedSweepers) {
         assert.ok(
