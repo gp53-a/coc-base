@@ -1,0 +1,69 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const {
+  encodeSharedStrategySet,
+  decodeSharedStrategySet,
+} = require("../.test-dist/lib/share.js");
+
+function base(type, th = "TH13") {
+  return {
+    type,
+    th,
+    grid: 44,
+    buildings: [
+      {
+        id: `town-hall-${type}`,
+        buildingId: "town_hall",
+        name: "Town Hall",
+        category: "other",
+        x: 20,
+        y: 20,
+        w: 4,
+        h: 4,
+      },
+      {
+        id: `cannon-${type}`,
+        buildingId: "cannon",
+        name: "Cannon",
+        category: "defense",
+        x: 8,
+        y: 9,
+        w: 3,
+        h: 3,
+      },
+    ],
+    score: 70,
+    warnings: [],
+  };
+}
+
+test("share payload is URL-safe and round-trips all three strategy layouts", () => {
+  const token = encodeSharedStrategySet(
+    [base("loot"), base("war"), base("balanced")],
+    "war"
+  );
+  assert.match(token, /^[A-Za-z0-9_-]+$/);
+  const decoded = decodeSharedStrategySet(token);
+  assert.equal(decoded.f, "clash-lab-share");
+  assert.equal(decoded.v, 1);
+  assert.equal(decoded.a, "war");
+  assert.equal(decoded.l.length, 3);
+  assert.deepEqual(decoded.l.map((layout) => layout[1]), ["loot", "war", "balanced"]);
+  assert.deepEqual(decoded.l[0][3][1], ["cannon", 8, 9, 3, 3]);
+});
+
+test("share payload rejects incomplete or duplicate strategy sets", () => {
+  assert.throws(
+    () => encodeSharedStrategySet([base("loot"), base("war")], "loot"),
+    /all three strategies/
+  );
+  assert.throws(
+    () => encodeSharedStrategySet([base("loot"), base("loot"), base("balanced")], "loot"),
+    /all three strategies/
+  );
+});
+
+test("share decoder rejects malformed and corrupted tokens", () => {
+  assert.throws(() => decodeSharedStrategySet("not a token"), /invalid data/);
+  assert.throws(() => decodeSharedStrategySet("bm90LWpzb24"), /invalid or corrupted data/);
+});

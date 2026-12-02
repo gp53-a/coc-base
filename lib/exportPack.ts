@@ -392,6 +392,14 @@ export async function downloadExportPack(bases: GeneratedBase[]): Promise<void> 
   triggerDownload(zip, `clash-lab-${townHall.toLowerCase()}-export-pack.zip`);
 }
 
+export async function downloadLayoutPng(base: GeneratedBase): Promise<void> {
+  const png = await renderBasePng(base);
+  const ownedBuffer = new ArrayBuffer(png.byteLength);
+  new Uint8Array(ownedBuffer).set(png);
+  const blob = new Blob([ownedBuffer], { type: "image/png" });
+  triggerDownload(blob, `clash-lab-${base.th.toLowerCase()}-${slugForStrategy(base.type)}.png`);
+}
+
 export function downloadLayoutJson(base: GeneratedBase): void {
   const blob = new Blob([JSON.stringify(base, null, 2)], { type: "application/json" });
   triggerDownload(blob, `clash-lab-${base.th.toLowerCase()}-${slugForStrategy(base.type)}.json`);

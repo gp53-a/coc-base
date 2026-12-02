@@ -8,13 +8,14 @@ import { getBuildingCompleteness, scoreEditedBase } from "@/lib/scoring";
 import BaseCanvas from "@/components/BaseCanvas";
 import { generateBases } from "@/lib/generator";
 import { TOWN_HALL_LEVELS } from "@/types";
-import { downloadExportPack, downloadLayoutJson } from "@/lib/exportPack";
+import { downloadExportPack, downloadLayoutJson, downloadLayoutPng } from "@/lib/exportPack";
 import {
   parseSavedLayoutSets,
   SAVED_LAYOUTS_STORAGE_KEY,
   serializeSavedLayoutSets,
 } from "@/lib/savedLayouts";
 import type { SavedLayoutSet } from "@/lib/savedLayouts";
+import { decodeSharedStrategySet, encodeSharedStrategySet } from "@/lib/share";
 import type { Base, BaseType, BuildingCategory, BuildingDef, BuildingsDataset, GeneratedBase, TownHallLevel } from "@/types";
 
 const buildingDataset = rawBuildingData as unknown as BuildingsDataset;
@@ -149,6 +150,8 @@ export default function Home() {
   const [savedLayouts, setSavedLayouts] = useState<SavedLayoutSet[]>([]);
   const [savedSetName, setSavedSetName] = useState("");
   const [savedSetMessage, setSavedSetMessage] = useState("");
+  const [shareMessage, setShareMessage] = useState("");
+  const [shareError, setShareError] = useState("");
   const [savedSetError, setSavedSetError] = useState("");
   const [savedStorageReady, setSavedStorageReady] = useState(false);
   const [savedStorageAvailable, setSavedStorageAvailable] = useState(true);
@@ -207,6 +210,95 @@ export default function Home() {
     }
   }, [savedLayouts, savedStorageReady, savedStorageAvailable]);
 
+  useEffect(() => {
+    const token = window.location.hash.match(/^#share=([A-Za-z0-9_-]+)$/)?.[1];
+    if (!token) return;
+
+    try {
+      const decoded = decodeSharedStrategySet(token);
+      if (!decoded || typeof decoded !== "object") {
+        throw new Error("This is not a Clash Lab strategy-set link.");
+      }
+      const payload = decoded as { f?: unknown; v?: unknown; a?: unknown; l?: unknown };
+      if (payload.f !== "clash-lab-share" || payload.v !== 1 || !Array.isArray(payload.l) || payload.l.length !== 3) {
+        throw new Error("This shared link has an unsupported format. Create a new link from Clash Lab.");
+      }
+
+      const imported = payload.l.map((entry, layoutIndex) => {
+        if (!Array.isArray(entry) || entry.length !== 4) {
+          throw new Error("The shared link contains an invalid strategy layout.");
+        }
+        const [thValue, typeValue, gridValue, rawBuildings] = entry;
+        if (
+          typeof thValue !== "string" ||
+          !TOWN_HALL_LEVELS.includes(thValue as TownHallLevel) ||
+          (typeValue !== "loot" && typeValue !== "war" && typeValue !== "balanced") ||
+          gridValue !== 44 ||
+          !Array.isArray(rawBuildings)
+        ) {
+          throw new Error("The shared link contains unsupported Town Hall, strategy or grid data.");
+        }
+
+        const buildings = rawBuildings.map((rawBuilding, buildingIndex) => {
+          if (!Array.isArray(rawBuilding) || rawBuilding.length !== 5) {
+            throw new Error("The shared link contains an invalid building entry.");
+          }
+          const [buildingId, x, y, w, h] = rawBuilding;
+          if (
+            typeof buildingId !== "string" ||
+            ![x, y, w, h].every((value) => typeof value === "number" && Number.isInteger(value))
+          ) {
+            throw new Error("The shared link contains invalid building coordinates.");
+          }
+          const definition = buildingDataset.buildings.find((item) => item.id === buildingId);
+          if (!definition) throw new Error(`This app does not recognize the shared building: ${buildingId}.`);
+          return {
+            id: `shared-${layoutIndex}-${buildingIndex}`,
+            buildingId,
+            name: definition.name,
+            category: definition.category,
+            x: x as number,
+            y: y as number,
+            w: w as number,
+            h: h as number,
+          };
+        });
+
+        return normalizeImportedLayout({
+          th: thValue as TownHallLevel,
+          type: typeValue as BaseType,
+          grid: gridValue,
+          buildings,
+        });
+      });
+
+      if (new Set(imported.map((base) => base.type)).size !== 3) {
+        throw new Error("The shared link must contain one layout for each strategy.");
+      }
+      if (new Set(imported.map((base) => base.th)).size !== 1) {
+        throw new Error("The shared layouts use different Town Hall levels.");
+      }
+
+      const strategyOrder: BaseType[] = ["loot", "war", "balanced"];
+      imported.sort((a, b) => strategyOrder.indexOf(a.type) - strategyOrder.indexOf(b.type));
+      const requestedActive = payload.a === "loot" || payload.a === "war" || payload.a === "balanced"
+        ? payload.a
+        : "loot";
+      setResults(imported);
+      setOriginalResults(imported);
+      setUndoStack([]);
+      setTownHall(imported[0].th);
+      setActiveType(imported.some((base) => base.type === requestedActive) ? requestedActive : "loot");
+      setSelectedBuildingId(null);
+      setBuildingToPlaceId(null);
+      setWallPaintMode(null);
+      setImportMessage("Shared strategy set opened. You can now edit, save or download these layouts.");
+      setImportFileError("");
+    } catch (err) {
+      setShareError(err instanceof Error ? err.message : "Could not open this shared strategy set.");
+    }
+  }, []);
+
   const activeCompleteness = useMemo(() => activeBase ? getBuildingCompleteness(activeBase) : null, [activeBase]);
 
   const buildingCounts = useMemo(() => {
@@ -263,6 +355,44 @@ export default function Home() {
   function handleExportJson() {
     if (!activeBase) return;
     downloadLayoutJson(activeBase);
+  }
+
+  async function handleExportPng() {
+    if (!activeBase) return;
+    try {
+      await downloadLayoutPng(activeBase);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not render the PNG download.");
+    }
+  }
+
+  async function handleShareStrategySet() {
+    if (!hasCompleteStrategySet) return;
+    setShareError("");
+    setShareMessage("");
+    try {
+      const token = encodeSharedStrategySet(results, activeType);
+      const shareUrl = new URL(window.location.href);
+      shareUrl.hash = `share=${token}`;
+      const url = shareUrl.toString();
+
+      if (typeof navigator.share === "function") {
+        await navigator.share({
+          title: `Clash Lab · ${results[0].th} strategy set`,
+          text: "Open these three editable Home Village layouts in Clash Lab.",
+          url,
+        });
+        setShareMessage("Share sheet opened. The link contains all three layouts.");
+      } else if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(url);
+        setShareMessage("Share link copied. It opens all three layouts in Clash Lab.");
+      } else {
+        throw new Error("This browser does not provide a share or clipboard feature. Open the site over HTTPS and try again.");
+      }
+    } catch (err) {
+      if (err instanceof Error && err.name === "AbortError") return;
+      setShareError(err instanceof Error ? err.message : "Could not create the share link.");
+    }
   }
 
   async function handleExportPack() {
@@ -637,6 +767,49 @@ export default function Home() {
               })}
             </div>
 
+            <div className="side-panel mt-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <p className="section-kicker">Save, download & share</p>
+                  <p className="mt-1 text-xs text-stone-500">One place for the actions you need after generating a base.</p>
+                </div>
+                <span className="text-[10px] text-stone-500">{savedLayouts.length}/30 saved locally</span>
+              </div>
+              <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-4">
+                <input
+                  value={savedSetName}
+                  onChange={(event) => setSavedSetName(event.target.value)}
+                  maxLength={60}
+                  placeholder={`${activeBase?.th ?? townHall} strategy set name`}
+                  aria-label="Name this saved strategy set"
+                  disabled={!hasCompleteStrategySet || !savedStorageAvailable || !savedStorageReady}
+                  className="building-search h-10 min-w-0"
+                />
+                <button
+                  className="tool-button tool-export h-10"
+                  onClick={handleSaveStrategySet}
+                  disabled={!hasCompleteStrategySet || !savedStorageAvailable || !savedStorageReady || savedLayouts.length >= 30}
+                >Save all 3</button>
+                <button className="tool-button h-10" onClick={handleExportPng} disabled={!activeBase}>Download PNG</button>
+                <button className="tool-button h-10" onClick={handleExportJson} disabled={!activeBase}>Download JSON</button>
+                <button className="tool-button tool-export h-10" onClick={handleExportPack} disabled={!hasCompleteStrategySet || exportingPack}>
+                  {exportingPack ? "Preparing ZIP…" : "Download ZIP (3)"}
+                </button>
+                <button className="tool-button h-10" onClick={handleShareStrategySet} disabled={!hasCompleteStrategySet}>Share 3 layouts</button>
+                <button className="tool-button h-10" onClick={() => importFileRef.current?.click()} disabled={loading}>Import JSON</button>
+              </div>
+              <p className="mt-3 text-[10px] leading-5 text-stone-500">
+                PNG downloads the active layout as an image. JSON downloads the active layout for backup or re-import. ZIP includes all three layouts, PNG previews and a coordinate sheet. Save keeps all three in this browser.
+              </p>
+              <p className="mt-1 text-[10px] leading-5 text-amber-200/80">
+                Share creates a Clash Lab link for these layouts. It is not a Clash of Clans in-game layout link and will not place the base directly in the game.
+              </p>
+              {savedSetError && <p role="alert" className="mt-3 rounded-lg border border-rose-400/20 bg-rose-400/10 p-2.5 text-[11px] leading-5 text-rose-200">{savedSetError}</p>}
+              {shareError && <p role="alert" className="mt-3 rounded-lg border border-rose-400/20 bg-rose-400/10 p-2.5 text-[11px] leading-5 text-rose-200">{shareError}</p>}
+              {savedSetMessage && <p role="status" className="mt-3 text-[11px] text-emerald-300">{savedSetMessage}</p>}
+              {shareMessage && <p role="status" className="mt-3 text-[11px] text-emerald-300">{shareMessage}</p>}
+            </div>
+
             <div className="canvas-panel mt-4">
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 px-4 py-3 sm:px-5">
                 <div>
@@ -663,11 +836,6 @@ export default function Home() {
                   <button className="tool-button" onClick={handleResetActive} disabled={!activeBase}>Reset</button>
                   <button className={`tool-button tool-toggle ${showGrid ? "is-on" : ""}`} onClick={() => setShowGrid((value) => !value)} disabled={!activeBase}>Grid</button>
                   <button className={`tool-button tool-toggle ${showLabels ? "is-on" : ""}`} onClick={() => setShowLabels((value) => !value)} disabled={!activeBase}>Names</button>
-                  <button className="tool-button" onClick={() => importFileRef.current?.click()} disabled={loading}>Import JSON</button>
-                  <button className="tool-button" onClick={handleExportJson} disabled={!activeBase}>Export JSON</button>
-                  <button className="tool-button tool-export" onClick={handleExportPack} disabled={results.length !== 3 || exportingPack}>
-                    {exportingPack ? "Preparing ZIP…" : "Download Export Pack"}
-                  </button>
                   <input ref={importFileRef} type="file" accept=".json,application/json" className="hidden" onChange={handleImportJson} />
                 </div>
               </div>
@@ -767,30 +935,12 @@ export default function Home() {
 
             <div className="side-panel">
               <div className="flex items-center justify-between gap-2">
-                <p className="section-kicker">Save & favourites</p>
-                <span className="text-[10px] text-stone-500">{savedLayouts.length}/30 saved</span>
-              </div>
-              <div className="mt-3 flex gap-2">
-                <input
-                  value={savedSetName}
-                  onChange={(event) => setSavedSetName(event.target.value)}
-                  maxLength={60}
-                  placeholder={`${activeBase?.th ?? townHall} strategy set name`}
-                  aria-label="Name this saved strategy set"
-                  disabled={!hasCompleteStrategySet || !savedStorageAvailable || !savedStorageReady}
-                  className="building-search min-w-0 flex-1"
-                />
-                <button
-                  className="edit-action edit-action-primary !flex-none"
-                  onClick={handleSaveStrategySet}
-                  disabled={!hasCompleteStrategySet || !savedStorageAvailable || !savedStorageReady || savedLayouts.length >= 30}
-                >Save 3</button>
+                <p className="section-kicker">Saved strategy sets</p>
+                <span className="text-[10px] text-stone-500">{savedLayouts.length}/30</span>
               </div>
               <p className="mt-2 text-[10px] leading-4 text-stone-500">
-                Saves Loot, War and Balanced together in this browser. No account is required. Clearing browser data will remove local saves.
+                Your saved sets stay in this browser. Clearing site data will remove them.
               </p>
-              {savedSetError && <p role="alert" className="mt-3 rounded-lg border border-rose-400/20 bg-rose-400/10 p-2.5 text-[11px] leading-5 text-rose-200">{savedSetError}</p>}
-              {savedSetMessage && <p role="status" className="mt-3 text-[11px] text-emerald-300">{savedSetMessage}</p>}
               {!savedStorageAvailable && (
                 <button
                   className="mt-3 text-[10px] font-semibold text-amber-300 underline"
