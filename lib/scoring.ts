@@ -154,28 +154,15 @@ export function isWithinFiringArc(
 }
 
 // Estimates whether an Air Sweeper is close enough to protect an important
-// target and faces its nearest board edge, the likely direction of incoming
-// air attackers. Its effect is pushback, not damage. The 90-degree envelope
-// and nearest-edge approach are geometric approximations, not troop simulation.
+// target and faces outward from that target toward the side an attacker would
+// approach from. Pushback is not damage; this 90-degree geometric check does
+// not simulate actual troop paths or battle targeting.
 export function calculateAirSweeperSupport(
   targets: PlacedBuilding[],
-  defenses: PlacedBuilding[],
-  gridSize = 44
+  defenses: PlacedBuilding[]
 ): number {
   const sweepers = defenses.filter((building) => building.buildingId === "air_sweeper");
   if (targets.length === 0 || sweepers.length === 0) return 0;
-
-  const nearestEdgePoint = (point: Point): Point => {
-    const candidates = [
-      { x: point.x, y: 0 },
-      { x: point.x, y: gridSize - 1 },
-      { x: 0, y: point.y },
-      { x: gridSize - 1, y: point.y },
-    ];
-    return candidates.reduce((nearest, candidate) =>
-      distance(point, candidate) < distance(point, nearest) ? candidate : nearest
-    );
-  };
 
   let coveredTargets = 0;
   for (const target of targets) {
@@ -183,7 +170,10 @@ export function calculateAirSweeperSupport(
     const covered = sweepers.some((sweeper) => {
       const center = getCenter(sweeper);
       const range = distance(targetCenter, center);
-      const approachSide = nearestEdgePoint(center);
+      const approachSide = {
+        x: center.x + (center.x - targetCenter.x),
+        y: center.y + (center.y - targetCenter.y),
+      };
       return range >= 1 && range <= 15 &&
         isWithinFiringArc(center, approachSide, sweeper.rotation ?? 0, 90);
     });
@@ -701,8 +691,8 @@ export function scoreBase(
     "air"
   );
 
-  const storageAirSweeperSupport = calculateAirSweeperSupport(storages, coverageDefenses, base.grid);
-  const townHallAirSweeperSupport = calculateAirSweeperSupport(townHalls, coverageDefenses, base.grid);
+  const storageAirSweeperSupport = calculateAirSweeperSupport(storages, coverageDefenses);
+  const townHallAirSweeperSupport = calculateAirSweeperSupport(townHalls, coverageDefenses);
 
   const storageSpacing = spacingScore(
     averageNearestDistance(storages),
