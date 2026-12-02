@@ -117,7 +117,7 @@ test("base validation accepts supported headings and rejects invalid directional
   assert.deepEqual(validateBase(base), []);
   assert.ok(validateBase({
     ...base,
-    buildings: [{ ...townHall }, { ...sweeper, rotation: 90 }],
+    buildings: [{ ...townHall }, { ...sweeper, rotation: 30 }],
   }).some((issue) => /invalid facing direction/.test(issue)));
   assert.ok(validateBase({
     ...base,
