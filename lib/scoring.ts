@@ -14,8 +14,9 @@ const SCORE_WEIGHTS = {
     storageGroundIsolation: 0.24,
     storageGroundCoverage: 0.17,
     storageAirCoverage: 0.22,
-    wallContinuity: 0.12,
-    storageSpacing: 0.10,
+    trapPositioning: 0.06,
+    wallContinuity: 0.08,
+    storageSpacing: 0.08,
     townHallGroundIsolation: 0.08,
     townHallAirCoverage: 0.05,
     edgeSafety: 0.02,
@@ -24,8 +25,9 @@ const SCORE_WEIGHTS = {
     townHallGroundIsolation: 0.26,
     townHallGroundCoverage: 0.18,
     townHallAirCoverage: 0.22,
-    defenseSpread: 0.12,
-    wallContinuity: 0.10,
+    trapPositioning: 0.06,
+    defenseSpread: 0.10,
+    wallContinuity: 0.06,
     townHallDepth: 0.08,
     edgeSafety: 0.04,
   },
@@ -36,10 +38,11 @@ const SCORE_WEIGHTS = {
     townHallGroundIsolation: 0.14,
     townHallGroundCoverage: 0.10,
     townHallAirCoverage: 0.12,
-    storageSpacing: 0.06,
+    trapPositioning: 0.06,
+    storageSpacing: 0.04,
     townHallDepth: 0.04,
-    wallContinuity: 0.04,
-    edgeSafety: 0.03,
+    wallContinuity: 0.02,
+    edgeSafety: 0.01,
   },
 };
 
@@ -319,6 +322,99 @@ function calculateWallContinuity(base: Base): number {
   return connectedWalls / walls.length;
 }
 
+function distanceToSegment(
+  point: Point,
+  start: Point,
+  end: Point
+): number {
+  const dx = end.x - start.x;
+  const dy = end.y - start.y;
+  const lengthSquared = dx * dx + dy * dy;
+  if (lengthSquared === 0) return distance(point, start);
+  const projection = clamp(
+    ((point.x - start.x) * dx + (point.y - start.y) * dy) / lengthSquared
+  );
+  return distance(point, {
+    x: start.x + projection * dx,
+    y: start.y + projection * dy,
+  });
+}
+
+// Reward traps that sit near a likely edge-to-target approach and avoid
+// stacking every hidden trap in the same sector. This remains a layout heuristic.
+function calculateTrapPositioning(base: Base): number {
+  const traps = base.buildings.filter((building) => building.category === "trap");
+  if (traps.length === 0) return 0;
+
+  const criticalTargets = base.buildings.filter((building) =>
+    building.buildingId === "town_hall" ||
+    building.buildingId === "clan_castle" ||
+    building.category === "storage"
+  );
+  const airDefenses = base.buildings.filter((building) => {
+    if (building.category !== "defense") return false;
+    const definition = buildingDefinitions.get(building.buildingId);
+    return definition?.targets === "air" || definition?.targets === "both";
+  });
+
+  const entries: Point[] = [
+    { x: base.grid / 2, y: 0 },
+    { x: base.grid / 2, y: base.grid - 1 },
+    { x: 0, y: base.grid / 2 },
+    { x: base.grid - 1, y: base.grid / 2 },
+  ];
+
+  const sectorCounts = Array.from({ length: 8 }, () => 0);
+  let anchorTotal = 0;
+  let laneTotal = 0;
+
+  for (const trap of traps) {
+    const center = getCenter(trap);
+    const angle = Math.atan2(center.y - base.grid / 2, center.x - base.grid / 2) + Math.PI;
+    const sector = Math.floor(angle / (Math.PI / 4)) % 8;
+    sectorCounts[sector]++;
+
+    const definition = buildingDefinitions.get(trap.buildingId);
+    const anchors = definition?.targets === "air"
+      ? [...criticalTargets, ...airDefenses]
+      : definition?.targets === "both"
+        ? [...criticalTargets, ...airDefenses]
+        : criticalTargets;
+
+    if (anchors.length === 0) continue;
+
+    let nearestAnchor = Infinity;
+    let nearestLane = Infinity;
+    for (const anchor of anchors) {
+      const anchorCenter = getCenter(anchor);
+      nearestAnchor = Math.min(nearestAnchor, distance(center, anchorCenter));
+      for (const entry of entries) {
+        nearestLane = Math.min(
+          nearestLane,
+          distanceToSegment(center, entry, anchorCenter)
+        );
+      }
+    }
+
+    anchorTotal += clamp(1 - Math.abs(nearestAnchor - 7) / 7);
+    laneTotal += clamp(1 - nearestLane / 5);
+  }
+
+  const maximumUsefulSectors = Math.min(8, traps.length);
+  const occupiedSectors = sectorCounts.filter((count) => count > 0).length;
+  const coverage = occupiedSectors / maximumUsefulSectors;
+  const probability = sectorCounts.map((count) => count / traps.length).filter((value) => value > 0);
+  const entropy = probability.length <= 1
+    ? 0
+    : -probability.reduce((sum, value) => sum + value * Math.log(value), 0) /
+      Math.log(maximumUsefulSectors);
+  const sectorSpread = clamp((coverage + entropy) / 2);
+
+  const anchorScore = anchorTotal / traps.length;
+  const laneScore = laneTotal / traps.length;
+  return clamp(anchorScore * 0.45 + laneScore * 0.35 + sectorSpread * 0.20);
+}
+
 function calculateDefenseSpread(defenses: PlacedBuilding[]): number {
   if (defenses.length < 2) return 0;
 
@@ -392,6 +488,7 @@ export function scoreBase(
   const townHallDepth = calculateTownHallDepth(base);
   const edgeSafety = calculateEdgeSafety(base, defenses);
   const wallContinuity = calculateWallContinuity(base);
+  const trapPositioning = calculateTrapPositioning(base);
 
   let weightedScore = 0;
 
@@ -402,6 +499,7 @@ export function scoreBase(
         storageGroundIsolation * weights.storageGroundIsolation +
         storageGroundCoverage * weights.storageGroundCoverage +
         storageAirCoverage * weights.storageAirCoverage +
+        trapPositioning * weights.trapPositioning +
         wallContinuity * weights.wallContinuity +
         storageSpacing * weights.storageSpacing +
         townHallGroundIsolation * weights.townHallGroundIsolation +
@@ -415,6 +513,7 @@ export function scoreBase(
         townHallGroundIsolation * weights.townHallGroundIsolation +
         townHallGroundCoverage * weights.townHallGroundCoverage +
         townHallAirCoverage * weights.townHallAirCoverage +
+        trapPositioning * weights.trapPositioning +
         defenseSpread * weights.defenseSpread +
         wallContinuity * weights.wallContinuity +
         townHallDepth * weights.townHallDepth +
@@ -430,6 +529,7 @@ export function scoreBase(
         townHallGroundIsolation * weights.townHallGroundIsolation +
         townHallGroundCoverage * weights.townHallGroundCoverage +
         townHallAirCoverage * weights.townHallAirCoverage +
+        trapPositioning * weights.trapPositioning +
         storageSpacing * weights.storageSpacing +
         townHallDepth * weights.townHallDepth +
         wallContinuity * weights.wallContinuity +

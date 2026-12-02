@@ -86,6 +86,19 @@ for (const townHall of TOWN_HALL_LEVELS) {
         `${townHall} ${base.type} score must be between 0 and 100`
       );
 
+      const placedTraps = base.buildings.filter((building) => building.category === "trap");
+      assert.ok(placedTraps.length > 0, `${townHall} ${base.type} should place its traps`);
+      const trapSectors = new Set(placedTraps.map((trap) => {
+        const centerX = trap.x + trap.w / 2;
+        const centerY = trap.y + trap.h / 2;
+        const angle = Math.atan2(centerY - 22, centerX - 22) + Math.PI;
+        return Math.floor(angle / (Math.PI / 4)) % 8;
+      }));
+      assert.ok(
+        trapSectors.size >= 4,
+        `${townHall} ${base.type} should distribute traps across at least four approach sectors`
+      );
+
       const signature = base.buildings
         .map((building) => `${building.buildingId}:${building.x}:${building.y}`)
         .sort()
