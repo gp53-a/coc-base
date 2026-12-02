@@ -15,7 +15,8 @@
     "lib/grid.ts",
     "lib/scoring.ts",
     "lib/validation.ts",
-    "data/buildings.json"
+    "data/buildings.json",
+    "lib/savedLayouts.ts"
   ],
   "exclude": [
     "node_modules",

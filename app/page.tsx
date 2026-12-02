@@ -9,6 +9,12 @@ import BaseCanvas from "@/components/BaseCanvas";
 import { generateBases } from "@/lib/generator";
 import { TOWN_HALL_LEVELS } from "@/types";
 import { downloadExportPack, downloadLayoutJson } from "@/lib/exportPack";
+import {
+  parseSavedLayoutSets,
+  SAVED_LAYOUTS_STORAGE_KEY,
+  serializeSavedLayoutSets,
+} from "@/lib/savedLayouts";
+import type { SavedLayoutSet } from "@/lib/savedLayouts";
 import type { Base, BaseType, BuildingCategory, BuildingDef, BuildingsDataset, GeneratedBase, TownHallLevel } from "@/types";
 
 const buildingDataset = rawBuildingData as unknown as BuildingsDataset;
@@ -140,6 +146,12 @@ export default function Home() {
   const [exportingPack, setExportingPack] = useState(false);
   const [importMessage, setImportMessage] = useState("");
   const [importFileError, setImportFileError] = useState("");
+  const [savedLayouts, setSavedLayouts] = useState<SavedLayoutSet[]>([]);
+  const [savedSetName, setSavedSetName] = useState("");
+  const [savedSetMessage, setSavedSetMessage] = useState("");
+  const [savedSetError, setSavedSetError] = useState("");
+  const [savedStorageReady, setSavedStorageReady] = useState(false);
+  const [savedStorageAvailable, setSavedStorageAvailable] = useState(true);
   const importFileRef = useRef<HTMLInputElement>(null);
 
   const activeBase = useMemo(() => results.find((base) => base.type === activeType), [results, activeType]);
@@ -152,6 +164,48 @@ export default function Home() {
     setEditY(activeBuilding ? String(activeBuilding.y) : "");
     setEditError("");
   }, [activeBuilding?.id, activeBuilding?.x, activeBuilding?.y]);
+
+  const hasCompleteStrategySet = useMemo(() => {
+    if (results.length !== 3) return false;
+    const townHalls = new Set(results.map((base) => base.th));
+    return townHalls.size === 1 &&
+      strategies.every((strategy) => results.filter((base) => base.type === strategy.id).length === 1);
+  }, [results]);
+
+  useEffect(() => {
+    try {
+      const stored = window.localStorage.getItem(SAVED_LAYOUTS_STORAGE_KEY);
+      if (stored) {
+        setSavedLayouts(parseSavedLayoutSets(stored, normalizeImportedLayout));
+      }
+    } catch (err) {
+      setSavedStorageAvailable(false);
+      setSavedSetError(
+        err instanceof Error
+          ? `Could not read saved layouts: ${err.message}`
+          : "Could not read saved layouts from this browser."
+      );
+    } finally {
+      setSavedStorageReady(true);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!savedStorageReady || !savedStorageAvailable) return;
+    try {
+      window.localStorage.setItem(
+        SAVED_LAYOUTS_STORAGE_KEY,
+        serializeSavedLayoutSets(savedLayouts)
+      );
+    } catch (err) {
+      setSavedStorageAvailable(false);
+      setSavedSetError(
+        err instanceof Error
+          ? `Could not store saved layouts: ${err.message}`
+          : "Could not store saved layouts in this browser."
+      );
+    }
+  }, [savedLayouts, savedStorageReady, savedStorageAvailable]);
 
   const activeCompleteness = useMemo(() => activeBase ? getBuildingCompleteness(activeBase) : null, [activeBase]);
 
@@ -266,6 +320,84 @@ export default function Home() {
     } finally {
       input.value = "";
     }
+  }
+
+  function handleSaveStrategySet() {
+    if (!hasCompleteStrategySet) {
+      setSavedSetError("Generate all three strategies before saving a strategy set.");
+      setSavedSetMessage("");
+      return;
+    }
+
+    const now = new Date().toISOString();
+    const name = (savedSetName.trim() || `${results[0].th} strategy set`).slice(0, 60);
+    const saved: SavedLayoutSet = {
+      id: crypto.randomUUID(),
+      name,
+      townHall: results[0].th,
+      createdAt: now,
+      updatedAt: now,
+      favorite: false,
+      layouts: results.map((base) => ({
+        ...base,
+        buildings: base.buildings.map((building) => ({ ...building })),
+      })),
+    };
+
+    setSavedLayouts((current) => [saved, ...current].slice(0, 30));
+    setSavedSetName("");
+    setSavedSetError("");
+    setSavedSetMessage(`Saved "${name}" in this browser.`);
+  }
+
+  function handleLoadStrategySet(saved: SavedLayoutSet) {
+    try {
+      const restored = saved.layouts.map(normalizeImportedLayout);
+      if (restored.length !== 3 || new Set(restored.map((base) => base.type)).size !== 3) {
+        throw new Error("This saved set no longer contains one layout per strategy.");
+      }
+      if (restored.some((base) => base.th !== saved.townHall)) {
+        throw new Error("This saved set contains a different Town Hall level.");
+      }
+
+      const strategyOrder: BaseType[] = ["loot", "war", "balanced"];
+      restored.sort((a, b) => strategyOrder.indexOf(a.type) - strategyOrder.indexOf(b.type));
+      setResults(restored);
+      setOriginalResults(restored);
+      setUndoStack([]);
+      setTownHall(saved.townHall);
+      setActiveType("loot");
+      setSelectedBuildingId(null);
+      setBuildingToPlaceId(null);
+      setWallPaintMode(null);
+      wallStrokeBaseRef.current = null;
+      setSearchTerm("");
+      setEditError("");
+      setSavedSetError("");
+      setSavedSetMessage(`Loaded "${saved.name}".`);
+    } catch (err) {
+      setSavedSetError(err instanceof Error ? err.message : "Could not load this saved strategy set.");
+      setSavedSetMessage("");
+    }
+  }
+
+  function handleToggleSavedFavourite(id: string) {
+    setSavedLayouts((current) =>
+      current.map((saved) =>
+        saved.id === id
+          ? { ...saved, favorite: !saved.favorite, updatedAt: new Date().toISOString() }
+          : saved
+      )
+    );
+    setSavedSetMessage("Favourite status updated.");
+    setSavedSetError("");
+  }
+
+  function handleDeleteSavedSet(id: string) {
+    const removed = savedLayouts.find((saved) => saved.id === id);
+    setSavedLayouts((current) => current.filter((saved) => saved.id !== id));
+    setSavedSetMessage(removed ? `Deleted "${removed.name}".` : "Saved set deleted.");
+    setSavedSetError("");
   }
 
   function applyBaseEdit(nextBase: Base, recordUndo = true): GeneratedBase {
@@ -631,6 +763,67 @@ export default function Home() {
                   <p className="mt-1 text-xs leading-5 text-stone-500">Your strategy score and placement summary will appear here.</p>
                 </div>
               )}
+            </div>
+
+            <div className="side-panel">
+              <div className="flex items-center justify-between gap-2">
+                <p className="section-kicker">Save & favourites</p>
+                <span className="text-[10px] text-stone-500">{savedLayouts.length}/30 saved</span>
+              </div>
+              <div className="mt-3 flex gap-2">
+                <input
+                  value={savedSetName}
+                  onChange={(event) => setSavedSetName(event.target.value)}
+                  maxLength={60}
+                  placeholder={`${activeBase?.th ?? townHall} strategy set name`}
+                  aria-label="Name this saved strategy set"
+                  disabled={!hasCompleteStrategySet || !savedStorageAvailable || !savedStorageReady}
+                  className="building-search min-w-0 flex-1"
+                />
+                <button
+                  className="edit-action edit-action-primary !flex-none"
+                  onClick={handleSaveStrategySet}
+                  disabled={!hasCompleteStrategySet || !savedStorageAvailable || !savedStorageReady || savedLayouts.length >= 30}
+                >Save 3</button>
+              </div>
+              <p className="mt-2 text-[10px] leading-4 text-stone-500">
+                Saves Loot, War and Balanced together in this browser. No account is required. Clearing browser data will remove local saves.
+              </p>
+              {savedSetError && <p role="alert" className="mt-3 rounded-lg border border-rose-400/20 bg-rose-400/10 p-2.5 text-[11px] leading-5 text-rose-200">{savedSetError}</p>}
+              {savedSetMessage && <p role="status" className="mt-3 text-[11px] text-emerald-300">{savedSetMessage}</p>}
+              {!savedStorageAvailable && (
+                <button
+                  className="mt-3 text-[10px] font-semibold text-amber-300 underline"
+                  onClick={() => { setSavedStorageAvailable(true); setSavedStorageReady(true); setSavedSetError(""); }}
+                >Try browser storage again</button>
+              )}
+              <div className="building-list mt-3 !max-h-[230px]">
+                {!savedStorageReady ? (
+                  <p className="p-3 text-xs text-stone-500">Checking this browser for saved layouts…</p>
+                ) : savedLayouts.length === 0 ? (
+                  <p className="p-3 text-xs leading-5 text-stone-500">No saved strategy sets yet. Generate three layouts and save them here.</p>
+                ) : savedLayouts.map((saved) => (
+                  <div key={saved.id} className="border-b border-white/[.06] p-3 last:border-b-0">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="truncate text-xs font-semibold text-stone-200">{saved.name}</p>
+                        <p className="mt-1 text-[10px] text-stone-500">{saved.townHall} · updated {new Date(saved.updatedAt).toLocaleDateString()}</p>
+                      </div>
+                      <span className="text-[10px] text-stone-500">{saved.layouts.length}/3</span>
+                    </div>
+                    <div className="mt-2 flex items-center gap-3">
+                      <button className="text-[10px] font-bold text-amber-300 hover:text-amber-200" onClick={() => handleLoadStrategySet(saved)}>Load</button>
+                      <button
+                        className="text-[10px] font-semibold text-stone-400 hover:text-amber-200"
+                        onClick={() => handleToggleSavedFavourite(saved.id)}
+                        aria-label={saved.favorite ? `Remove ${saved.name} from favourites` : `Add ${saved.name} to favourites`}
+                        aria-pressed={saved.favorite}
+                      >{saved.favorite ? "★ Favourite" : "☆ Favourite"}</button>
+                      <button className="text-[10px] font-semibold text-rose-300 hover:text-rose-200" onClick={() => handleDeleteSavedSet(saved.id)}>Delete</button>
+                    </div>
+                  </div>
+                ))}
+              </div>
             </div>
 
             <div className="side-panel">
