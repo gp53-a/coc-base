@@ -194,9 +194,33 @@ test("TH19 Guardian Shrine has its documented footprint", () => {
   assert.equal(shrine.category, "army");
 });
 
-test("generator rejects candidate counts outside the safe test/production range", async () => {
+test("generator rejects invalid candidate counts and deterministic seeds", async () => {
   await assert.rejects(generateBases("TH13", 0), /whole number between 1 and 200/);
   await assert.rejects(generateBases("TH13", 201), /whole number between 1 and 200/);
+  await assert.rejects(generateBases("TH13", 1, Number.NaN), /safe whole number/);
+  await assert.rejects(generateBases("TH13", 1, 1.5), /safe whole number/);
+  await assert.rejects(generateBases("TH13", 1, Number.POSITIVE_INFINITY), /safe whole number/);
+});
+
+test("seeded generation is reproducible and isolated across concurrent runs", async () => {
+  const [first, repeat, differentSeed] = await Promise.all([
+    generateBases("TH10", 3, 123456),
+    generateBases("TH10", 3, 123456),
+    generateBases("TH10", 3, 654321),
+  ]);
+
+  assert.deepEqual(first, repeat, "The same seed must produce identical layouts and scores");
+
+  const signature = (base) => base.buildings
+    .map((building) => [
+      building.buildingId, building.x, building.y, building.rotation ?? "",
+    ].join(":"))
+    .sort()
+    .join("|");
+  assert.ok(
+    first.some((base, index) => signature(base) !== signature(differentSeed[index])),
+    "A different seed should explore a different set of placements"
+  );
 });
 
 for (const townHall of TOWN_HALL_LEVELS) {
