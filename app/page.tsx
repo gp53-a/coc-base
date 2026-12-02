@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { ChangeEvent } from "react";
 import rawBuildingData from "@/data/buildings.json";
-import { moveBuilding, placeBuilding, removeBuilding } from "@/lib/grid";
+import { moveBuilding, placeBuilding, removeBuilding, rotateDirectionalBuilding } from "@/lib/grid";
 import { getBuildingCompleteness, scoreEditedBase } from "@/lib/scoring";
 import BaseCanvas from "@/components/BaseCanvas";
 import { generateBases } from "@/lib/generator";
@@ -16,7 +16,7 @@ import {
 } from "@/lib/savedLayouts";
 import type { SavedLayoutSet } from "@/lib/savedLayouts";
 import { decodeSharedStrategySet, encodeSharedStrategySet } from "@/lib/share";
-import type { Base, BaseType, BuildingCategory, BuildingDef, BuildingsDataset, GeneratedBase, TownHallLevel } from "@/types";
+import type { Base, BaseType, BuildingCategory, BuildingDef, BuildingRotation, BuildingsDataset, GeneratedBase, TownHallLevel } from "@/types";
 
 const buildingDataset = rawBuildingData as unknown as BuildingsDataset;
 
@@ -84,6 +84,23 @@ function normalizeImportedLayout(value: unknown): GeneratedBase {
     if (!definition) throw new Error(`Unknown building in JSON: ${building.name}.`);
     if (definition.width !== building.w || definition.height !== building.h) {
       throw new Error(`The footprint for ${building.name} does not match the current building data.`);
+    }
+
+    if (building.rotation !== undefined) {
+      const rotationStep = building.buildingId === "air_sweeper"
+        ? 45
+        : building.buildingId === "firespitter"
+          ? 90
+          : null;
+      if (
+        rotationStep === null ||
+        !Number.isInteger(building.rotation) ||
+        building.rotation < 0 ||
+        building.rotation >= 360 ||
+        building.rotation % rotationStep !== 0
+      ) {
+        throw new Error(`${building.name} has an invalid facing direction in the JSON.`);
+      }
     }
 
     const count = (counts.get(building.buildingId) ?? 0) + 1;
@@ -240,10 +257,10 @@ export default function Home() {
         }
 
         const buildings = rawBuildings.map((rawBuilding, buildingIndex) => {
-          if (!Array.isArray(rawBuilding) || rawBuilding.length !== 5) {
+          if (!Array.isArray(rawBuilding) || (rawBuilding.length !== 5 && rawBuilding.length !== 6)) {
             throw new Error("The shared link contains an invalid building entry.");
           }
-          const [buildingId, x, y, w, h] = rawBuilding;
+          const [buildingId, x, y, w, h, rotation] = rawBuilding;
           if (
             typeof buildingId !== "string" ||
             ![x, y, w, h].every((value) => typeof value === "number" && Number.isInteger(value))
@@ -261,6 +278,7 @@ export default function Home() {
             y: y as number,
             w: w as number,
             h: h as number,
+            ...(rotation === undefined ? {} : { rotation: rotation as BuildingRotation }),
           };
         });
 
@@ -559,6 +577,16 @@ export default function Home() {
       applyBaseEdit(updated);
     } catch (err) {
       setEditError(err instanceof Error ? err.message : "Could not move this building.");
+    }
+  }
+
+  function handleRotateSelected(direction: -1 | 1) {
+    if (!activeBase || !activeBuilding) return;
+    try {
+      const updated = rotateDirectionalBuilding(activeBase, activeBuilding.id, direction);
+      applyBaseEdit(updated);
+    } catch (err) {
+      setEditError(err instanceof Error ? err.message : "Could not rotate this defense.");
     }
   }
 
@@ -993,7 +1021,16 @@ export default function Home() {
                   <div className="inspector-grid mt-4">
                     <div><span>Grid position</span><strong>{activeBuilding.x}, {activeBuilding.y}</strong></div>
                     <div><span>Footprint</span><strong>{activeBuilding.w} × {activeBuilding.h}</strong></div>
+                    {(activeBuilding.buildingId === "air_sweeper" || activeBuilding.buildingId === "firespitter") && (
+                      <div><span>Facing direction</span><strong>{(["North", "North-East", "East", "South-East", "South", "South-West", "West", "North-West"][Math.round((activeBuilding.rotation ?? 0) / 45) % 8])} · {activeBuilding.rotation ?? 0}°</strong></div>
+                    )}
                   </div>
+                  {(activeBuilding.buildingId === "air_sweeper" || activeBuilding.buildingId === "firespitter") && (
+                    <div className="mt-3 flex gap-2">
+                      <button className="edit-action edit-action-primary" onClick={() => handleRotateSelected(-1)}>↶ Rotate left</button>
+                      <button className="edit-action edit-action-primary" onClick={() => handleRotateSelected(1)}>↷ Rotate right</button>
+                    </div>
+                  )}
                   <div className="mt-4 grid grid-cols-2 gap-2">
                     <label className="edit-field"><span>X coordinate</span><input type="number" min="0" max={(activeBase?.grid ?? 44) - (activeBuilding?.w ?? 1)} value={editX} onChange={(event) => setEditX(event.target.value)} /></label>
                     <label className="edit-field"><span>Y coordinate</span><input type="number" min="0" max={(activeBase?.grid ?? 44) - (activeBuilding?.h ?? 1)} value={editY} onChange={(event) => setEditY(event.target.value)} /></label>
@@ -1087,7 +1124,7 @@ export default function Home() {
               )}
               <div className="mt-4 border-t border-white/10 pt-4">
                 <p className="text-xs font-semibold text-stone-300">How scoring works</p>
-                <p className="mt-2 text-xs leading-5 text-stone-500">Scores combine ground isolation, air and ground defense coverage, minimum wall-breach routes from the board edge, trap approach lanes, compartment connectivity, spacing, and Town Hall depth. Wall breaches are a simplified path heuristic, not a battle simulation: troop AI, Wall Breakers, Jump Spells, directional firing, and seasonal defense modes are not fully modelled.</p>
+                <p className="mt-2 text-xs leading-5 text-stone-500">Scores combine ground isolation, damage coverage, directional Firespitter arcs, Air Sweeper pushback support, minimum wall-breach routes, trap approach lanes, compartments, spacing and Town Hall depth. Headings and attack arcs are geometric estimates, not battle simulation. Troop AI, target switching, Wall Breakers, Jump Spells and seasonal mechanics are not fully modelled.</p>
               </div>
             </div>
 
